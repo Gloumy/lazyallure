@@ -23,6 +23,7 @@ export const users = pgTable('users', {
   refreshToken: text('refresh_token').notNull(),
   tokenExpiresAt: timestamp('token_expires_at').notNull(),
   backfillDone: boolean('backfill_done').default(false).notNull(),
+  backfillStatus: varchar('backfill_status', { length: 16 }).default('idle').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 })
@@ -82,7 +83,10 @@ export const bestEfforts = pgTable('best_efforts', {
 })
 
 export const segmentEfforts = pgTable('segment_efforts', {
-  id: bigint('id', { mode: 'number' }).primaryKey(),
+  // Strava effort IDs overflow JS Number (~1.9e18 > MAX_SAFE_INTEGER).
+  // We don't reference them anywhere — re-sync deletes by activity_id and
+  // reinserts — so a local serial PK is enough.
+  id: serial('id').primaryKey(),
   activityId: bigint('activity_id', { mode: 'number' })
     .notNull()
     .references(() => activities.id, { onDelete: 'cascade' }),

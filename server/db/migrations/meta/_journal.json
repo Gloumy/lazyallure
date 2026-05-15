@@ -8,6 +8,20 @@
       "when": 1778874512315,
       "tag": "0000_brave_doctor_octopus",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1778877257335,
+      "tag": "0001_quiet_starfox",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1778878738948,
+      "tag": "0002_cooing_sandman",
+      "breakpoints": true
     }
   ]
 }

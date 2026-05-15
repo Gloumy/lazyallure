@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "backfill_status" varchar(16) DEFAULT 'idle' NOT NULL;
