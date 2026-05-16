@@ -19,6 +19,7 @@ async function logout() {
         <NuxtLink to="/records">Records</NuxtLink>
         <NuxtLink to="/segments">Segments</NuxtLink>
         <NuxtLink to="/load">Charge</NuxtLink>
+        <NuxtLink to="/heatmap">Heatmap</NuxtLink>
         <NuxtLink to="/settings">Paramètres</NuxtLink>
       </nav>
 
