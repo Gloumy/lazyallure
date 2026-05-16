@@ -9,6 +9,7 @@ import {
   integer,
   boolean,
   serial,
+  jsonb,
 } from 'drizzle-orm/pg-core'
 import { relations } from 'drizzle-orm'
 
@@ -106,6 +107,21 @@ export const segmentEfforts = pgTable('segment_efforts', {
   komRank: integer('kom_rank'),
 })
 
+export const activityStreams = pgTable('activity_streams', {
+  activityId: bigint('activity_id', { mode: 'number' })
+    .primaryKey()
+    .references(() => activities.id, { onDelete: 'cascade' }),
+  time: jsonb('time').$type<number[]>(),
+  distance: jsonb('distance').$type<number[]>(),
+  altitude: jsonb('altitude').$type<number[]>(),
+  heartrate: jsonb('heartrate').$type<number[]>(),
+  velocitySmooth: jsonb('velocity_smooth').$type<number[]>(),
+  cadence: jsonb('cadence').$type<number[]>(),
+  watts: jsonb('watts').$type<number[]>(),
+  gradeSmooth: jsonb('grade_smooth').$type<number[]>(),
+  fetchedAt: timestamp('fetched_at').defaultNow().notNull(),
+})
+
 export const splits = pgTable('splits', {
   id: serial('id').primaryKey(),
   activityId: bigint('activity_id', { mode: 'number' })
@@ -177,3 +193,5 @@ export type SegmentEffort = typeof segmentEfforts.$inferSelect
 export type NewSegmentEffort = typeof segmentEfforts.$inferInsert
 export type Split = typeof splits.$inferSelect
 export type NewSplit = typeof splits.$inferInsert
+export type ActivityStreams = typeof activityStreams.$inferSelect
+export type NewActivityStreams = typeof activityStreams.$inferInsert

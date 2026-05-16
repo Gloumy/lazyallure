@@ -59,6 +59,13 @@ export class StravaUnauthorizedError extends Error {
   }
 }
 
+export class StravaHttpError extends Error {
+  constructor(public status: number, public statusText: string, message: string) {
+    super(message)
+    this.name = 'StravaHttpError'
+  }
+}
+
 function getStravaOAuthCreds() {
   const clientId = process.env.NUXT_OAUTH_STRAVA_CLIENT_ID
   const clientSecret = process.env.NUXT_OAUTH_STRAVA_CLIENT_SECRET
@@ -89,7 +96,11 @@ async function jsonFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
       throw new StravaUnauthorizedError(`Strava 401 on ${url} — token invalid or revoked`)
     }
     const text = await res.text().catch(() => '')
-    throw new Error(`HTTP ${res.status} ${res.statusText} on ${url}: ${text.slice(0, 200)}`)
+    throw new StravaHttpError(
+      res.status,
+      res.statusText,
+      `HTTP ${res.status} ${res.statusText} on ${url}: ${text.slice(0, 200)}`,
+    )
   }
   return res.json() as Promise<T>
 }
@@ -163,6 +174,29 @@ export async function getActivity(
   activityId: number,
 ): Promise<{ data: StravaDetailedActivity; user: User }> {
   return stravaFetch<StravaDetailedActivity>(user, `/activities/${activityId}`)
+}
+
+export interface StravaStreamSet {
+  time?: { data: number[] }
+  distance?: { data: number[] }
+  altitude?: { data: number[] }
+  heartrate?: { data: number[] }
+  velocity_smooth?: { data: number[] }
+  cadence?: { data: number[] }
+  watts?: { data: number[] }
+  grade_smooth?: { data: number[] }
+}
+
+const STREAM_KEYS = 'time,distance,altitude,heartrate,velocity_smooth,cadence,watts,grade_smooth'
+
+export async function getActivityStreams(
+  user: User,
+  activityId: number,
+): Promise<{ data: StravaStreamSet; user: User }> {
+  return stravaFetch<StravaStreamSet>(
+    user,
+    `/activities/${activityId}/streams?keys=${STREAM_KEYS}&key_by_type=true`,
+  )
 }
 
 export async function syncActivity(user: User, activityId: number): Promise<User> {

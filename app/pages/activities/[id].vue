@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ActivityDetailResponse } from '~~/shared/types/activities'
+import type { ActivityStreamsResponse } from '~~/shared/types/streams'
 
 const route = useRoute()
 const id = computed(() => route.params.id as string)
@@ -8,10 +9,25 @@ const { data: activity, error } = await useFetch<ActivityDetailResponse>(
   () => `/api/activities/${id.value}`,
 )
 
+const { data: streams, status: streamsStatus } = useFetch<ActivityStreamsResponse>(
+  () => `/api/activities/${id.value}/streams`,
+  { lazy: true, server: false },
+)
+
 const hasMap = computed(() => Boolean(activity.value?.mapPolyline))
 const hasBestEfforts = computed(() => (activity.value?.bestEfforts?.length ?? 0) > 0)
 const hasSegmentEfforts = computed(() => (activity.value?.segmentEfforts?.length ?? 0) > 0)
 const hasSplits = computed(() => (activity.value?.splits?.length ?? 0) > 0)
+
+const hasStreamData = computed(() => {
+  const s = streams.value
+  if (!s) return false
+  return Boolean(
+    (s.distance && s.distance.length > 0) &&
+      (s.velocitySmooth?.length || s.heartrate?.length || s.altitude?.length),
+  )
+})
+const streamsLoading = computed(() => streamsStatus.value === 'pending')
 </script>
 
 <template>
@@ -130,6 +146,27 @@ const hasSplits = computed(() => (activity.value?.splits?.length ?? 0) > 0)
           </tr>
         </tbody>
       </table>
+    </section>
+
+    <section v-if="hasSplits || hasStreamData" class="card">
+      <div class="profile-header">
+        <h2>Profil</h2>
+        <span v-if="hasStreamData" class="resolution-badge hi">haute résolution</span>
+        <span v-else-if="streamsLoading" class="resolution-badge loading">chargement…</span>
+        <span v-else-if="hasSplits" class="resolution-badge low">par km</span>
+      </div>
+      <ClientOnly>
+        <ActivityStreamsCharts
+          v-if="hasStreamData && streams"
+          :streams="streams"
+          :sport-type="activity.sportType"
+        />
+        <ActivitySplitsCharts
+          v-else-if="hasSplits"
+          :splits="activity.splits"
+          :sport-type="activity.sportType"
+        />
+      </ClientOnly>
     </section>
 
     <section v-if="hasSplits" class="card">
@@ -279,5 +316,27 @@ table {
   justify-content: center;
   background: $color-surface-alt;
   border-radius: $radius-md;
+}
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  margin-bottom: $space-3;
+
+  h2 { margin: 0; }
+}
+
+.resolution-badge {
+  font-size: $fs-xs;
+  font-weight: $fw-semibold;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px $space-2;
+  border-radius: $radius-pill;
+
+  &.hi { background: $color-accent; color: #0a0a0a; }
+  &.low { background: $color-surface-alt; color: $color-text-muted; }
+  &.loading { background: $color-surface-alt; color: $color-warn; }
 }
 </style>
