@@ -70,6 +70,7 @@ export async function runBackfill(
     .set({
       backfillStatus: 'running',
       backfillError: null,
+      backfillDone: false,
       updatedAt: new Date(),
     })
     .where(eq(users.id, user.id))
