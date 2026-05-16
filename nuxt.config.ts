@@ -13,7 +13,7 @@ export default defineNuxtConfig({
 
   modules: ['nuxt-auth-utils'],
 
-  css: ['~/assets/styles/main.scss'],
+  css: ['leaflet/dist/leaflet.css', '~/assets/styles/main.scss'],
 
   vite: {
     css: {

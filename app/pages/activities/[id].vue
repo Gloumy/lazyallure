@@ -69,12 +69,14 @@ const hasSplits = computed(() => (activity.value?.splits?.length ?? 0) > 0)
       </div>
     </section>
 
-    <section v-if="hasMap" class="card map-placeholder">
+    <section v-if="hasMap && activity.mapPolyline" class="card">
       <h2>Trace GPS</h2>
-      <p class="muted">
-        Polyline présente. Carte Leaflet à venir — pour l'instant on l'affiche pas
-        pour pas embarquer la lib avant qu'elle soit câblée proprement.
-      </p>
+      <ClientOnly>
+        <ActivityMap :polyline="activity.mapPolyline" />
+        <template #fallback>
+          <div class="map-fallback muted">Chargement de la carte…</div>
+        </template>
+      </ClientOnly>
     </section>
 
     <section v-if="hasBestEfforts" class="card">
@@ -270,7 +272,12 @@ table {
   &.kom { background: $color-warn; color: #0a0a0a; }
 }
 
-.map-placeholder {
-  border-style: dashed;
+.map-fallback {
+  height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: $color-surface-alt;
+  border-radius: $radius-md;
 }
 </style>
