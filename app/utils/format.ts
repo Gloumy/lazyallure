@@ -48,6 +48,20 @@ export function formatHoursTotal(seconds: number | null | undefined): string {
   return `${INT_FORMAT.format(h)}h${String(m).padStart(2, '0')}`
 }
 
+// Signed time delta — used to compare an effort to the PR.
+// Positive = slower than PR (red), 0 = equals PR.
+export function formatTimeDelta(diff: number | null | undefined): string {
+  if (diff == null) return '—'
+  const rounded = Math.round(diff)
+  if (rounded === 0) return '='
+  const total = Math.abs(rounded)
+  const sign = rounded > 0 ? '+' : '−'
+  if (total < 60) return `${sign}${total}"`
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${sign}${m}'${String(s).padStart(2, '0')}"`
+}
+
 export function formatElevation(meters: number | null | undefined): string {
   if (meters == null) return '—'
   return `${INT_FORMAT.format(Math.round(meters))} m`

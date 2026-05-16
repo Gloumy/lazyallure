@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { useDb } from '../../db'
 import {
   activities,
@@ -32,6 +32,51 @@ export default defineEventHandler(async (event): Promise<ActivityDetailResponse>
     throw createError({ statusCode: 404, statusMessage: 'Activity not found' })
   }
 
+  // PRs across all user's efforts — one query per category, grouped on the join key.
+  const beNames = Array.from(
+    new Set(
+      activity.bestEfforts
+        .map((be) => be.name)
+        .filter((n): n is string => n != null),
+    ),
+  )
+  const bePrRows = beNames.length
+    ? await db
+        .select({
+          name: bestEfforts.name,
+          pr: sql<number>`MIN(${bestEfforts.elapsedTime})`,
+        })
+        .from(bestEfforts)
+        .innerJoin(activities, eq(activities.id, bestEfforts.activityId))
+        .where(
+          and(
+            eq(activities.userId, user.id),
+            inArray(bestEfforts.name, beNames),
+          ),
+        )
+        .groupBy(bestEfforts.name)
+    : []
+  const bePrMap = new Map(bePrRows.map((r) => [r.name!, Number(r.pr)]))
+
+  const segIds = Array.from(new Set(activity.segmentEfforts.map((se) => se.segmentId)))
+  const segPrRows = segIds.length
+    ? await db
+        .select({
+          segmentId: segmentEfforts.segmentId,
+          pr: sql<number>`MIN(${segmentEfforts.elapsedTime})`,
+        })
+        .from(segmentEfforts)
+        .innerJoin(activities, eq(activities.id, segmentEfforts.activityId))
+        .where(
+          and(
+            eq(activities.userId, user.id),
+            inArray(segmentEfforts.segmentId, segIds),
+          ),
+        )
+        .groupBy(segmentEfforts.segmentId)
+    : []
+  const segPrMap = new Map(segPrRows.map((r) => [r.segmentId, Number(r.pr)]))
+
   return {
     id: activity.id,
     name: activity.name,
@@ -61,6 +106,7 @@ export default defineEventHandler(async (event): Promise<ActivityDetailResponse>
       movingTime: be.movingTime,
       startDate: be.startDate ? be.startDate.toISOString() : null,
       prRank: be.prRank,
+      prTime: be.name ? bePrMap.get(be.name) ?? null : null,
     })),
     segmentEfforts: activity.segmentEfforts.map((se) => ({
       id: se.id,
@@ -75,6 +121,7 @@ export default defineEventHandler(async (event): Promise<ActivityDetailResponse>
       prRank: se.prRank,
       komRank: se.komRank,
       startDate: se.startDate ? se.startDate.toISOString() : null,
+      prTime: segPrMap.get(se.segmentId) ?? null,
     })),
     splits: activity.splits.map((sp) => ({
       split: sp.split,

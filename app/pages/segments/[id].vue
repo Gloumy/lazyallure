@@ -75,12 +75,7 @@ const currentTopRanks = computed(() => {
 
     <section v-if="hasCoords" class="card">
       <h2>Localisation</h2>
-      <ClientOnly>
-        <SegmentMap :start-latlng="data.startLatlng" :end-latlng="data.endLatlng" />
-        <template #fallback>
-          <div class="map-fallback muted">Chargement de la carte…</div>
-        </template>
-      </ClientOnly>
+      <SegmentMap :start-latlng="data.startLatlng" :end-latlng="data.endLatlng" />
       <p class="muted hint">
         Strava ne renvoie pas la trace complète du segment dans le détail d'activité —
         on affiche juste les points de départ et d'arrivée. Pour le tracé exact, un

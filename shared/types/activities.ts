@@ -28,6 +28,7 @@ export interface ActivityDetailBestEffort {
   movingTime: number | null
   startDate: string | null
   prRank: number | null
+  prTime: number | null // best elapsed_time across all efforts on this distance
 }
 
 export interface ActivityDetailSegmentEffort {
@@ -43,6 +44,7 @@ export interface ActivityDetailSegmentEffort {
   prRank: number | null
   komRank: number | null
   startDate: string | null
+  prTime: number | null // best elapsed_time across all efforts on this segment
 }
 
 export interface ActivityDetailSplit {

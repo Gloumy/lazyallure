@@ -28,6 +28,18 @@ const hasStreamData = computed(() => {
   )
 })
 const streamsLoading = computed(() => streamsStatus.value === 'pending')
+
+function deltaValue(current: number | null, pr: number | null): number | null {
+  if (current == null || pr == null) return null
+  return current - pr
+}
+
+function deltaTone(current: number | null, pr: number | null): string {
+  const d = deltaValue(current, pr)
+  if (d == null) return ''
+  if (d === 0) return 'is-pr'
+  return d > 0 ? 'slower' : 'faster'
+}
 </script>
 
 <template>
@@ -87,12 +99,7 @@ const streamsLoading = computed(() => streamsStatus.value === 'pending')
 
     <section v-if="hasMap && activity.mapPolyline" class="card">
       <h2>Trace GPS</h2>
-      <ClientOnly>
-        <ActivityMap :polyline="activity.mapPolyline" />
-        <template #fallback>
-          <div class="map-fallback muted">Chargement de la carte…</div>
-        </template>
-      </ClientOnly>
+      <ActivityMap :polyline="activity.mapPolyline" />
     </section>
 
     <section v-if="hasBestEfforts" class="card">
@@ -103,12 +110,18 @@ const streamsLoading = computed(() => streamsStatus.value === 'pending')
             <th>Distance</th>
             <th>Temps</th>
             <th>PR</th>
+            <th>Δ</th>
+            <th>Rang</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="be in activity.bestEfforts" :key="be.id">
             <td>{{ be.name }}</td>
-            <td>{{ formatDuration(be.elapsedTime) }}</td>
+            <td class="time">{{ formatDuration(be.elapsedTime) }}</td>
+            <td class="pr-time">{{ formatDuration(be.prTime) }}</td>
+            <td class="delta" :class="deltaTone(be.elapsedTime, be.prTime)">
+              {{ formatTimeDelta(deltaValue(be.elapsedTime, be.prTime)) }}
+            </td>
             <td>
               <span v-if="be.prRank" class="badge" :class="`rank-${be.prRank}`">
                 {{ be.prRank === 1 ? 'PR' : `Top ${be.prRank}` }}
@@ -127,15 +140,23 @@ const streamsLoading = computed(() => streamsStatus.value === 'pending')
             <th>Segment</th>
             <th>Distance</th>
             <th>Temps</th>
+            <th>PR</th>
+            <th>Δ</th>
             <th>FC moy.</th>
             <th>Rang</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="se in activity.segmentEfforts" :key="se.id">
-            <td class="seg-name">{{ se.name }}</td>
+            <td class="seg-name">
+              <NuxtLink :to="`/segments/${se.segmentId}`">{{ se.name }}</NuxtLink>
+            </td>
             <td>{{ formatDistance(se.distance) }}</td>
-            <td>{{ formatDuration(se.elapsedTime) }}</td>
+            <td class="time">{{ formatDuration(se.elapsedTime) }}</td>
+            <td class="pr-time">{{ formatDuration(se.prTime) }}</td>
+            <td class="delta" :class="deltaTone(se.elapsedTime, se.prTime)">
+              {{ formatTimeDelta(deltaValue(se.elapsedTime, se.prTime)) }}
+            </td>
             <td>{{ formatHeartRate(se.averageHeartrate) }}</td>
             <td>
               <span v-if="se.prRank" class="badge" :class="`rank-${se.prRank}`">
@@ -151,9 +172,11 @@ const streamsLoading = computed(() => streamsStatus.value === 'pending')
     <section v-if="hasSplits || hasStreamData" class="card">
       <div class="profile-header">
         <h2>Profil</h2>
-        <span v-if="hasStreamData" class="resolution-badge hi">haute résolution</span>
-        <span v-else-if="streamsLoading" class="resolution-badge loading">chargement…</span>
-        <span v-else-if="hasSplits" class="resolution-badge low">par km</span>
+        <ClientOnly>
+          <span v-if="hasStreamData" class="resolution-badge hi">haute résolution</span>
+          <span v-else-if="streamsLoading" class="resolution-badge loading">chargement…</span>
+          <span v-else-if="hasSplits" class="resolution-badge low">par km</span>
+        </ClientOnly>
       </div>
       <ClientOnly>
         <ActivityStreamsCharts
@@ -293,6 +316,29 @@ table {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  a {
+    color: $color-text;
+    &:hover { color: $color-primary; }
+  }
+}
+
+table .time {
+  font-weight: $fw-semibold;
+}
+
+table .pr-time {
+  color: $color-primary;
+  font-weight: $fw-semibold;
+}
+
+table .delta {
+  font-variant-numeric: tabular-nums;
+  font-weight: $fw-semibold;
+
+  &.is-pr { color: $color-primary; }
+  &.slower { color: $color-danger; }
+  &.faster { color: $color-accent; }
 }
 
 .badge {
