@@ -24,6 +24,7 @@ export const users = pgTable('users', {
   tokenExpiresAt: timestamp('token_expires_at').notNull(),
   backfillDone: boolean('backfill_done').default(false).notNull(),
   backfillStatus: varchar('backfill_status', { length: 16 }).default('idle').notNull(),
+  backfillError: text('backfill_error'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 })

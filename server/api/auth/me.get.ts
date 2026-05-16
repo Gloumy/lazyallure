@@ -11,5 +11,6 @@ export default defineEventHandler(async (event) => {
     profilePicture: user.profilePicture,
     backfillDone: user.backfillDone,
     backfillStatus: user.backfillStatus as 'idle' | 'running' | 'error',
+    backfillError: user.backfillError,
   }
 })

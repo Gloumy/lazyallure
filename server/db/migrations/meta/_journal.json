@@ -22,6 +22,13 @@
       "when": 1778878738948,
       "tag": "0002_cooing_sandman",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1778913352102,
+      "tag": "0003_superb_living_tribunal",
+      "breakpoints": true
     }
   ]
 }

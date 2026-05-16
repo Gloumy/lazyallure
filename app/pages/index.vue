@@ -5,6 +5,7 @@ interface MeResponse {
   lastname: string | null
   backfillDone: boolean
   backfillStatus: 'idle' | 'running' | 'error'
+  backfillError: string | null
 }
 
 const { data: me, refresh } = await useFetch<MeResponse>('/api/auth/me')
@@ -63,8 +64,8 @@ onBeforeUnmount(stopPolling)
       </template>
 
       <template v-else-if="hasError">
-        <h2>Erreur lors du backfill</h2>
-        <p class="muted">Regarde les logs serveur pour le détail. Tu peux retenter.</p>
+        <h2>Backfill interrompu</h2>
+        <p class="error-msg">{{ me?.backfillError || 'Erreur inconnue. Regarde les logs serveur.' }}</p>
         <button class="primary" @click="startBackfill">Réessayer</button>
       </template>
 
@@ -126,6 +127,13 @@ header h1 { margin-bottom: $space-1; }
   border-top-color: $color-primary;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
+}
+
+.error-msg {
+  color: $color-danger;
+  margin: 0;
+  font-size: $fs-sm;
+  line-height: $lh-normal;
 }
 
 @keyframes spin {

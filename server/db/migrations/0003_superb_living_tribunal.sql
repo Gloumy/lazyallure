@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "backfill_error" text;

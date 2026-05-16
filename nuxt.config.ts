@@ -29,6 +29,9 @@ export default defineNuxtConfig({
     databaseUrl: '', // DATABASE_URL
     stravaWebhookVerifyToken: '', // STRAVA_WEBHOOK_VERIFY_TOKEN
     // nuxt-auth-utils picks up NUXT_OAUTH_STRAVA_CLIENT_ID / _SECRET and NUXT_SESSION_PASSWORD automatically
+    session: {
+      maxAge: 60 * 60 * 24 * 90, // 90 days — sessions survive browser restarts
+    },
     public: {
       baseUrl: '', // BASE_URL
     },

@@ -22,6 +22,43 @@ const STRAVA_OAUTH_TOKEN_URL = 'https://www.strava.com/oauth/token'
 // Refresh tokens 5 minutes before they expire to avoid races
 const REFRESH_THRESHOLD_MS = 5 * 60 * 1000
 
+export class StravaRateLimitError extends Error {
+  status = 429 as const
+  retryAfter?: number
+  // Overall API rate limit (X-RateLimit-*)
+  limit?: string | null
+  usage?: string | null
+  // Read-specific rate limit (X-ReadRateLimit-*) — usually the one that gets saturated first
+  readLimit?: string | null
+  readUsage?: string | null
+  constructor(
+    message: string,
+    opts: {
+      retryAfter?: number
+      limit?: string | null
+      usage?: string | null
+      readLimit?: string | null
+      readUsage?: string | null
+    } = {},
+  ) {
+    super(message)
+    this.name = 'StravaRateLimitError'
+    this.retryAfter = opts.retryAfter
+    this.limit = opts.limit
+    this.usage = opts.usage
+    this.readLimit = opts.readLimit
+    this.readUsage = opts.readUsage
+  }
+}
+
+export class StravaUnauthorizedError extends Error {
+  status = 401 as const
+  constructor(message: string) {
+    super(message)
+    this.name = 'StravaUnauthorizedError'
+  }
+}
+
 function getStravaOAuthCreds() {
   const clientId = process.env.NUXT_OAUTH_STRAVA_CLIENT_ID
   const clientSecret = process.env.NUXT_OAUTH_STRAVA_CLIENT_SECRET
@@ -34,6 +71,23 @@ function getStravaOAuthCreds() {
 async function jsonFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(url, init)
   if (!res.ok) {
+    if (res.status === 429) {
+      const retryAfterHeader = res.headers.get('Retry-After')
+      const retryAfter = retryAfterHeader ? Number(retryAfterHeader) : undefined
+      throw new StravaRateLimitError(
+        `Strava rate limit hit on ${url}`,
+        {
+          retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined,
+          limit: res.headers.get('X-RateLimit-Limit'),
+          usage: res.headers.get('X-RateLimit-Usage'),
+          readLimit: res.headers.get('X-ReadRateLimit-Limit'),
+          readUsage: res.headers.get('X-ReadRateLimit-Usage'),
+        },
+      )
+    }
+    if (res.status === 401) {
+      throw new StravaUnauthorizedError(`Strava 401 on ${url} — token invalid or revoked`)
+    }
     const text = await res.text().catch(() => '')
     throw new Error(`HTTP ${res.status} ${res.statusText} on ${url}: ${text.slice(0, 200)}`)
   }
