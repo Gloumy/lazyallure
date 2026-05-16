@@ -15,6 +15,20 @@ const sortedByTime = computed(() => {
     .sort((a, b) => (a.elapsedTime ?? 0) - (b.elapsedTime ?? 0))
     .slice(0, 10)
 })
+
+// Strava's stored pr_rank is the rank-at-time-of-activity, frozen forever.
+// For a "current top 3" view, recompute by sorting all attempts by time.
+const currentTopRanks = computed(() => {
+  const map = new Map<number, 1 | 2 | 3>()
+  if (!data.value) return map
+  const sorted = [...data.value.attempts]
+    .filter((a) => a.elapsedTime != null)
+    .sort((a, b) => (a.elapsedTime ?? 0) - (b.elapsedTime ?? 0))
+  for (let i = 0; i < Math.min(3, sorted.length); i++) {
+    map.set(sorted[i]!.effortId, (i + 1) as 1 | 2 | 3)
+  }
+  return map
+})
 </script>
 
 <template>
@@ -33,6 +47,11 @@ const sortedByTime = computed(() => {
         <span>{{ data.attempts.length }} tentative{{ data.attempts.length > 1 ? 's' : '' }}</span>
       </div>
     </header>
+
+    <section v-if="data.attempts.length > 1" class="card">
+      <h2>Évolution</h2>
+      <ProgressionChart :attempts="data.attempts" />
+    </section>
 
     <section class="card">
       <h2>Top 10</h2>
@@ -59,8 +78,8 @@ const sortedByTime = computed(() => {
             <td>{{ formatSportType(attempt.sportType) }}</td>
             <td class="time">{{ formatDuration(attempt.elapsedTime) }}</td>
             <td>
-              <span v-if="attempt.prRank" class="badge" :class="`rank-${attempt.prRank}`">
-                {{ attempt.prRank === 1 ? 'PR' : `Top ${attempt.prRank}` }}
+              <span v-if="idx < 3" class="badge" :class="`rank-${idx + 1}`">
+                {{ idx === 0 ? 'PR' : `Top ${idx + 1}` }}
               </span>
             </td>
           </tr>
@@ -70,9 +89,6 @@ const sortedByTime = computed(() => {
 
     <section class="card">
       <h2>Chronologique</h2>
-      <p class="muted hint">
-        Graphique d'évolution dans le temps à venir — pour l'instant, la liste chronologique de toutes les tentatives.
-      </p>
       <table>
         <thead>
           <tr>
@@ -92,8 +108,12 @@ const sortedByTime = computed(() => {
             </td>
             <td class="time">{{ formatDuration(attempt.elapsedTime) }}</td>
             <td>
-              <span v-if="attempt.prRank" class="badge" :class="`rank-${attempt.prRank}`">
-                {{ attempt.prRank === 1 ? 'PR' : `Top ${attempt.prRank}` }}
+              <span
+                v-if="currentTopRanks.get(attempt.effortId)"
+                class="badge"
+                :class="`rank-${currentTopRanks.get(attempt.effortId)}`"
+              >
+                {{ currentTopRanks.get(attempt.effortId) === 1 ? 'PR' : `Top ${currentTopRanks.get(attempt.effortId)}` }}
               </span>
             </td>
           </tr>

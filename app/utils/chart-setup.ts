@@ -8,8 +8,10 @@ import {
   LineElement,
   LinearScale,
   PointElement,
+  TimeScale,
   Tooltip,
 } from 'chart.js'
+import 'chartjs-adapter-date-fns'
 
 let registered = false
 
@@ -18,6 +20,7 @@ export function registerChart(): void {
   ChartJS.register(
     CategoryScale,
     LinearScale,
+    TimeScale,
     PointElement,
     LineElement,
     BarElement,

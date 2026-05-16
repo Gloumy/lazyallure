@@ -11,6 +11,20 @@ const { data, error } = await useFetch<SegmentDetailResponse>(
 const hasCoords = computed(() => {
   return Boolean(data.value?.startLatlng?.length || data.value?.endLatlng?.length)
 })
+
+// Strava's pr_rank is frozen at activity-time; recompute the current top 3
+// from the efforts we have in DB.
+const currentTopRanks = computed(() => {
+  const map = new Map<number, 1 | 2 | 3>()
+  if (!data.value) return map
+  const sorted = [...data.value.efforts]
+    .filter((e) => e.elapsedTime != null)
+    .sort((a, b) => (a.elapsedTime ?? 0) - (b.elapsedTime ?? 0))
+  for (let i = 0; i < Math.min(3, sorted.length); i++) {
+    map.set(sorted[i]!.id, (i + 1) as 1 | 2 | 3)
+  }
+  return map
+})
 </script>
 
 <template>
@@ -74,6 +88,17 @@ const hasCoords = computed(() => {
       </p>
     </section>
 
+    <section v-if="data.efforts.length > 1" class="card">
+      <h2>Évolution</h2>
+      <ProgressionChart
+        :attempts="data.efforts.map((e) => ({
+          date: e.activityDate,
+          elapsedTime: e.elapsedTime,
+          prRank: e.prRank,
+        }))"
+      />
+    </section>
+
     <section class="card">
       <h2>Historique des efforts</h2>
       <table>
@@ -101,8 +126,12 @@ const hasCoords = computed(() => {
             <td>{{ formatHeartRate(e.averageHeartrate) }}</td>
             <td>{{ e.averageWatts != null ? `${Math.round(e.averageWatts)} W` : '—' }}</td>
             <td>
-              <span v-if="e.prRank" class="badge" :class="`rank-${e.prRank}`">
-                {{ e.prRank === 1 ? 'PR' : `Top ${e.prRank}` }}
+              <span
+                v-if="currentTopRanks.get(e.id)"
+                class="badge"
+                :class="`rank-${currentTopRanks.get(e.id)}`"
+              >
+                {{ currentTopRanks.get(e.id) === 1 ? 'PR' : `Top ${currentTopRanks.get(e.id)}` }}
               </span>
               <span v-else-if="e.komRank" class="badge kom">KOM {{ e.komRank }}</span>
             </td>
