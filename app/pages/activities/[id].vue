@@ -1,0 +1,276 @@
+<script setup lang="ts">
+import type { ActivityDetailResponse } from '~~/shared/types/activities'
+
+const route = useRoute()
+const id = computed(() => route.params.id as string)
+
+const { data: activity, error } = await useFetch<ActivityDetailResponse>(
+  () => `/api/activities/${id.value}`,
+)
+
+const hasMap = computed(() => Boolean(activity.value?.mapPolyline))
+const hasBestEfforts = computed(() => (activity.value?.bestEfforts?.length ?? 0) > 0)
+const hasSegmentEfforts = computed(() => (activity.value?.segmentEfforts?.length ?? 0) > 0)
+const hasSplits = computed(() => (activity.value?.splits?.length ?? 0) > 0)
+</script>
+
+<template>
+  <div v-if="error" class="card">
+    <p class="muted">Activité introuvable.</p>
+    <NuxtLink to="/activities">← Retour à la liste</NuxtLink>
+  </div>
+
+  <div v-else-if="activity" class="detail">
+    <header>
+      <NuxtLink to="/activities" class="back">← Activités</NuxtLink>
+      <h1>{{ activity.name || 'Sans nom' }}</h1>
+      <div class="meta muted">
+        <span>{{ formatDateTime(activity.startDate) }}</span>
+        <span>·</span>
+        <span>{{ formatSportType(activity.sportType) }}</span>
+        <span v-if="activity.private" class="tag">privée</span>
+        <span v-if="activity.trainer" class="tag">home trainer</span>
+        <span v-if="activity.commute" class="tag">trajet</span>
+      </div>
+    </header>
+
+    <section class="stats">
+      <div class="stat">
+        <div class="s-value">{{ formatDistance(activity.distance) }}</div>
+        <div class="s-label">Distance</div>
+      </div>
+      <div class="stat">
+        <div class="s-value">{{ formatDuration(activity.movingTime) }}</div>
+        <div class="s-label">Durée</div>
+      </div>
+      <div class="stat">
+        <div class="s-value">{{ formatElevation(activity.totalElevationGain) }}</div>
+        <div class="s-label">D+</div>
+      </div>
+      <div class="stat">
+        <div class="s-value">{{ formatPace(activity.averageSpeed, activity.sportType) }}</div>
+        <div class="s-label">Allure moy.</div>
+      </div>
+      <div class="stat">
+        <div class="s-value">{{ formatHeartRate(activity.averageHeartrate) }}</div>
+        <div class="s-label">FC moy.</div>
+      </div>
+      <div class="stat">
+        <div class="s-value">{{ formatHeartRate(activity.maxHeartrate) }}</div>
+        <div class="s-label">FC max</div>
+      </div>
+      <div class="stat">
+        <div class="s-value">{{ formatScore(activity.score) }}</div>
+        <div class="s-label">Score</div>
+      </div>
+      <div class="stat">
+        <div class="s-value">{{ formatScore(activity.sufferScore) }}</div>
+        <div class="s-label">Suffer Score</div>
+      </div>
+    </section>
+
+    <section v-if="hasMap" class="card map-placeholder">
+      <h2>Trace GPS</h2>
+      <p class="muted">
+        Polyline présente. Carte Leaflet à venir — pour l'instant on l'affiche pas
+        pour pas embarquer la lib avant qu'elle soit câblée proprement.
+      </p>
+    </section>
+
+    <section v-if="hasBestEfforts" class="card">
+      <h2>Meilleurs efforts</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Distance</th>
+            <th>Temps</th>
+            <th>PR</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="be in activity.bestEfforts" :key="be.id">
+            <td>{{ be.name }}</td>
+            <td>{{ formatDuration(be.elapsedTime) }}</td>
+            <td>
+              <span v-if="be.prRank" class="badge" :class="`rank-${be.prRank}`">
+                {{ be.prRank === 1 ? 'PR' : `Top ${be.prRank}` }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section v-if="hasSegmentEfforts" class="card">
+      <h2>Segments</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Segment</th>
+            <th>Distance</th>
+            <th>Temps</th>
+            <th>FC moy.</th>
+            <th>Rang</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="se in activity.segmentEfforts" :key="se.id">
+            <td class="seg-name">{{ se.name }}</td>
+            <td>{{ formatDistance(se.distance) }}</td>
+            <td>{{ formatDuration(se.elapsedTime) }}</td>
+            <td>{{ formatHeartRate(se.averageHeartrate) }}</td>
+            <td>
+              <span v-if="se.prRank" class="badge" :class="`rank-${se.prRank}`">
+                {{ se.prRank === 1 ? 'PR' : `Top ${se.prRank}` }}
+              </span>
+              <span v-else-if="se.komRank" class="badge kom">KOM {{ se.komRank }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section v-if="hasSplits" class="card">
+      <h2>Splits</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Km</th>
+            <th>Temps</th>
+            <th>Allure</th>
+            <th>D+</th>
+            <th>FC moy.</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="sp in activity.splits" :key="sp.split ?? 0">
+            <td>{{ sp.split }}</td>
+            <td>{{ formatDuration(sp.movingTime) }}</td>
+            <td>{{ formatPace(sp.averageSpeed, activity.sportType) }}</td>
+            <td>{{ formatElevation(sp.elevationDifference) }}</td>
+            <td>{{ formatHeartRate(sp.averageHeartrate) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</template>
+
+<style lang="scss" scoped>
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: $space-5;
+  max-width: 1000px;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: $space-2;
+  color: $color-text-muted;
+  font-size: $fs-sm;
+
+  &:hover { color: $color-text; }
+}
+
+header h1 { margin-bottom: $space-2; }
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+  font-size: $fs-sm;
+}
+
+.tag {
+  background: $color-surface-alt;
+  color: $color-text-muted;
+  font-size: $fs-xs;
+  padding: 2px $space-2;
+  border-radius: $radius-pill;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.muted { color: $color-text-muted; margin: 0; }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: $space-3;
+}
+
+.stat {
+  background: $color-surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  padding: $space-4;
+
+  .s-value {
+    font-size: $fs-xl;
+    font-weight: $fw-semibold;
+    font-variant-numeric: tabular-nums;
+  }
+  .s-label {
+    font-size: $fs-xs;
+    color: $color-text-muted;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-top: $space-1;
+  }
+}
+
+.card h2 {
+  margin-bottom: $space-3;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th, td {
+    text-align: left;
+    padding: $space-2 $space-3;
+    border-bottom: 1px solid $color-border;
+    font-size: $fs-sm;
+  }
+
+  th {
+    font-weight: $fw-semibold;
+    color: $color-text-muted;
+    font-size: $fs-xs;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.seg-name {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-block;
+  background: $color-surface-alt;
+  color: $color-text;
+  font-size: $fs-xs;
+  font-weight: $fw-bold;
+  padding: 2px $space-2;
+  border-radius: $radius-pill;
+
+  &.rank-1 { background: $color-primary; color: white; }
+  &.rank-2, &.rank-3 { background: $color-accent; color: #0a0a0a; }
+  &.kom { background: $color-warn; color: #0a0a0a; }
+}
+
+.map-placeholder {
+  border-style: dashed;
+}
+</style>
