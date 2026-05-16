@@ -1,24 +1,47 @@
 const PACE_SPORTS = new Set(['Run', 'TrailRun', 'VirtualRun', 'Hike', 'Walk'])
 
+const INT_FORMAT = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
+const KM_FORMAT = new Intl.NumberFormat('fr-FR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+export function formatNumber(n: number | null | undefined): string {
+  if (n == null) return '—'
+  return INT_FORMAT.format(Math.round(n))
+}
+
 export function formatDistance(meters: number | null | undefined): string {
   if (meters == null) return '—'
   if (meters < 1000) return `${Math.round(meters)} m`
-  return `${(meters / 1000).toFixed(2)} km`
+  return `${KM_FORMAT.format(meters / 1000)} km`
 }
 
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds == null) return '—'
   const total = Math.round(seconds)
-  const h = Math.floor(total / 3600)
+  const days = Math.floor(total / 86400)
+  const h = Math.floor((total % 86400) / 3600)
   const m = Math.floor((total % 3600) / 60)
   const s = total % 60
+  if (days > 0) return `${days}j ${h}h${String(m).padStart(2, '0')}`
   if (h > 0) return `${h}h${String(m).padStart(2, '0')}`
   return `${m}'${String(s).padStart(2, '0')}"`
 }
 
+// For accumulated totals — kept separate so big numbers still get the thousand
+// separator (e.g. "1 234h56") even when the primary display switched to days.
+export function formatHoursTotal(seconds: number | null | undefined): string {
+  if (seconds == null) return '—'
+  const total = Math.round(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  return `${INT_FORMAT.format(h)}h${String(m).padStart(2, '0')}`
+}
+
 export function formatElevation(meters: number | null | undefined): string {
   if (meters == null) return '—'
-  return `${Math.round(meters)} m`
+  return `${INT_FORMAT.format(Math.round(meters))} m`
 }
 
 export function formatHeartRate(bpm: number | null | undefined): string {
@@ -28,7 +51,42 @@ export function formatHeartRate(bpm: number | null | undefined): string {
 
 export function formatScore(score: number | null | undefined): string {
   if (score == null) return '—'
-  return String(Math.round(score))
+  return INT_FORMAT.format(Math.round(score))
+}
+
+export interface DeltaInfo {
+  text: string
+  baseline: string
+  tone: 'up' | 'down' | 'idle'
+}
+
+export function computeDelta(current: number, previous: number): DeltaInfo {
+  if (previous === 0 && current === 0) {
+    return { text: '—', baseline: '', tone: 'idle' }
+  }
+  if (previous === 0) {
+    return { text: '+ nouveau', baseline: 'la semaine dernière était à 0', tone: 'up' }
+  }
+  const diff = current - previous
+  if (diff === 0) {
+    return { text: 'stable', baseline: `identique à ${formatNumber(previous)}`, tone: 'idle' }
+  }
+  const sign = diff > 0 ? '+' : '−'
+  const tone = diff > 0 ? 'up' : 'down'
+  if (Math.abs(previous) < 10) {
+    // Small counts → show absolute delta
+    return {
+      text: `${sign}${Math.abs(diff)}`,
+      baseline: `vs ${formatNumber(previous)} la sem. dernière`,
+      tone,
+    }
+  }
+  const pct = (diff / previous) * 100
+  return {
+    text: `${sign}${Math.round(Math.abs(pct))} %`,
+    baseline: `vs ${formatNumber(previous)} la sem. dernière`,
+    tone,
+  }
 }
 
 export function formatPace(
