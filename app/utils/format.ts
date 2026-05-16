@@ -1,6 +1,10 @@
 const PACE_SPORTS = new Set(['Run', 'TrailRun', 'VirtualRun', 'Hike', 'Walk'])
 
 const INT_FORMAT = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
+const DEC1_FORMAT = new Intl.NumberFormat('fr-FR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
 const KM_FORMAT = new Intl.NumberFormat('fr-FR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -9,6 +13,11 @@ const KM_FORMAT = new Intl.NumberFormat('fr-FR', {
 export function formatNumber(n: number | null | undefined): string {
   if (n == null) return '—'
   return INT_FORMAT.format(Math.round(n))
+}
+
+export function formatDecimal(n: number | null | undefined): string {
+  if (n == null) return '—'
+  return DEC1_FORMAT.format(n)
 }
 
 export function formatDistance(meters: number | null | undefined): string {

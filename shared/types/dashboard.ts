@@ -55,6 +55,28 @@ export interface CalendarHeatmapDay {
   activities: number
 }
 
+export interface CategoryPeriodStats {
+  activities: number
+  distance: number // meters
+  duration: number // seconds
+  elevation: number // meters
+}
+
+export interface CategoryWeeklyAvg {
+  activitiesPerWeek: number
+  distancePerWeek: number
+  durationPerWeek: number
+  elevationPerWeek: number
+}
+
+export interface SportCategoryStats {
+  key: string // 'Run' | 'Ride' | 'Swim' | 'Hike'
+  label: string
+  weekly: CategoryWeeklyAvg
+  currentYear: CategoryPeriodStats & { year: number }
+  allTime: CategoryPeriodStats
+}
+
 export interface DashboardResponse {
   greeting: {
     firstname: string | null
@@ -64,6 +86,7 @@ export interface DashboardResponse {
   week: DashboardWeekSummary
   weeklyActivity: WeeklyActivityPoint[]
   calendarHeatmap: CalendarHeatmapDay[]
+  sportStats: SportCategoryStats[]
   lastActivity: DashboardLastActivity | null
   recentPrs: DashboardRecentPr[]
 }

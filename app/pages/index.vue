@@ -74,6 +74,23 @@ const activitiesDelta = computed(() =>
     : { text: '', baseline: '', tone: 'idle' as const },
 )
 
+const selectedSport = ref<string | null>(null)
+const currentSport = computed(() => {
+  const stats = dash.value?.sportStats ?? []
+  if (stats.length === 0) return null
+  return stats.find((s) => s.key === selectedSport.value) ?? stats[0]!
+})
+
+watch(
+  () => dash.value?.sportStats,
+  (stats) => {
+    if (stats && stats.length > 0 && !selectedSport.value) {
+      selectedSport.value = stats[0]!.key
+    }
+  },
+  { immediate: true },
+)
+
 const weeklyChartData = computed<ChartData<'bar'>>(() => {
   const w = dash.value?.weeklyActivity ?? []
   return {
@@ -236,6 +253,91 @@ const weeklyChartOptions: ChartOptions<'bar'> = {
                 {{ activitiesDelta.baseline }}
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="dash.sportStats.length > 0" class="card">
+        <div class="sport-header">
+          <h2>Statistiques par sport</h2>
+          <div class="sport-tabs">
+            <button
+              v-for="cat in dash.sportStats"
+              :key="cat.key"
+              class="sport-tab"
+              :class="{ active: cat.key === currentSport?.key }"
+              @click="selectedSport = cat.key"
+            >
+              {{ cat.label }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="currentSport" class="sport-grid">
+          <div class="sport-block">
+            <h3>4 dernières semaines</h3>
+            <dl>
+              <div>
+                <dt>Activités/semaine</dt>
+                <dd>{{ formatDecimal(currentSport.weekly.activitiesPerWeek) }}</dd>
+              </div>
+              <div>
+                <dt>Distance moy./sem.</dt>
+                <dd>{{ formatDistance(currentSport.weekly.distancePerWeek) }}</dd>
+              </div>
+              <div>
+                <dt>Durée moy./sem.</dt>
+                <dd>{{ formatDuration(currentSport.weekly.durationPerWeek) }}</dd>
+              </div>
+              <div>
+                <dt>D+ moy./sem.</dt>
+                <dd>{{ formatElevation(currentSport.weekly.elevationPerWeek) }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="sport-block">
+            <h3>{{ currentSport.currentYear.year }}</h3>
+            <dl>
+              <div>
+                <dt>Activités</dt>
+                <dd>{{ formatNumber(currentSport.currentYear.activities) }}</dd>
+              </div>
+              <div>
+                <dt>Distance</dt>
+                <dd>{{ formatDistance(currentSport.currentYear.distance) }}</dd>
+              </div>
+              <div>
+                <dt>Temps</dt>
+                <dd>{{ formatDuration(currentSport.currentYear.duration) }}</dd>
+              </div>
+              <div>
+                <dt>Dénivelé</dt>
+                <dd>{{ formatElevation(currentSport.currentYear.elevation) }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="sport-block">
+            <h3>De tout temps</h3>
+            <dl>
+              <div>
+                <dt>Activités</dt>
+                <dd>{{ formatNumber(currentSport.allTime.activities) }}</dd>
+              </div>
+              <div>
+                <dt>Distance</dt>
+                <dd>{{ formatDistance(currentSport.allTime.distance) }}</dd>
+              </div>
+              <div>
+                <dt>Temps</dt>
+                <dd>{{ formatDuration(currentSport.allTime.duration) }}</dd>
+              </div>
+              <div>
+                <dt>Dénivelé</dt>
+                <dd>{{ formatElevation(currentSport.allTime.elevation) }}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </section>
@@ -518,6 +620,92 @@ header h1 { margin-bottom: $space-1; }
 .weekly-chart {
   position: relative;
   height: 280px;
+}
+
+// Per-sport stats
+.sport-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: $space-4;
+  gap: $space-3;
+  flex-wrap: wrap;
+
+  h2 { margin: 0; }
+}
+
+.sport-tabs {
+  display: flex;
+  gap: $space-1;
+  background: $color-surface-alt;
+  border-radius: $radius-md;
+  padding: 3px;
+}
+
+.sport-tab {
+  padding: $space-1 $space-3;
+  border-radius: $radius-sm;
+  font-size: $fs-sm;
+  font-weight: $fw-medium;
+  color: $color-text-muted;
+  transition: background 120ms ease, color 120ms ease;
+
+  &:hover { color: $color-text; }
+
+  &.active {
+    background: $color-surface;
+    color: $color-text;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+}
+
+.sport-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: $space-5;
+}
+
+.sport-block {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+
+  h3 {
+    font-size: $fs-xs;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: $color-text-muted;
+    font-weight: $fw-semibold;
+    margin-bottom: $space-2;
+    padding-bottom: $space-2;
+    border-bottom: 1px solid $color-border;
+  }
+
+  dl {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+    margin: 0;
+
+    > div {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: $space-3;
+    }
+
+    dt {
+      font-size: $fs-sm;
+      color: $color-text-muted;
+    }
+
+    dd {
+      margin: 0;
+      font-weight: $fw-semibold;
+      font-variant-numeric: tabular-nums;
+      font-size: $fs-sm;
+    }
+  }
 }
 
 // Last activity

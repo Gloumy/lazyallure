@@ -6,9 +6,30 @@ import { calculateTrainingLoad } from '../utils/training-load'
 import { slugifyDistance } from '../../shared/utils/slug'
 import type {
   CalendarHeatmapDay,
+  CategoryPeriodStats,
   DashboardResponse,
+  SportCategoryStats,
   WeeklyActivityPoint,
 } from '../../shared/types/dashboard'
+
+const SPORT_CATEGORIES: Array<{ key: string; label: string; sportTypes: string[] }> = [
+  { key: 'Run', label: 'Course', sportTypes: ['Run', 'TrailRun', 'VirtualRun'] },
+  { key: 'Ride', label: 'Vélo', sportTypes: ['Ride', 'MountainBikeRide', 'GravelRide', 'VirtualRide', 'EBikeRide'] },
+  { key: 'Swim', label: 'Natation', sportTypes: ['Swim'] },
+  { key: 'Hike', label: 'Marche', sportTypes: ['Hike', 'Walk'] },
+]
+
+function categoryOf(sportType: string | null): string | null {
+  if (!sportType) return null
+  for (const cat of SPORT_CATEGORIES) {
+    if (cat.sportTypes.includes(sportType)) return cat.key
+  }
+  return null
+}
+
+function emptyPeriod(): CategoryPeriodStats {
+  return { activities: 0, distance: 0, duration: 0, elevation: 0 }
+}
 
 const RECENT_PRS_LIMIT = 6
 const WEEKLY_BAR_WEEKS = 12
@@ -158,6 +179,69 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
   }
   const calendarHeatmap = Array.from(heatmapMap.values())
 
+  // Per-sport stats (Strava-style 4-week avg + YTD + all-time, by category)
+  const now = new Date()
+  const fourWeeksAgo = new Date(now.getTime() - 28 * 86400 * 1000)
+  const currentYear = now.getUTCFullYear()
+  const yearStart = new Date(Date.UTC(currentYear, 0, 1))
+
+  const perCategory = new Map<
+    string,
+    { last4: CategoryPeriodStats; year: CategoryPeriodStats; allTime: CategoryPeriodStats }
+  >()
+
+  for (const a of allActivities) {
+    const cat = categoryOf(a.sportType)
+    if (!cat) continue
+
+    let bucket = perCategory.get(cat)
+    if (!bucket) {
+      bucket = { last4: emptyPeriod(), year: emptyPeriod(), allTime: emptyPeriod() }
+      perCategory.set(cat, bucket)
+    }
+
+    const dist = a.distance ?? 0
+    const dur = a.movingTime ?? 0
+    const elev = a.totalElevationGain ?? 0
+
+    bucket.allTime.activities++
+    bucket.allTime.distance += dist
+    bucket.allTime.duration += dur
+    bucket.allTime.elevation += elev
+
+    if (a.startDate && a.startDate >= yearStart) {
+      bucket.year.activities++
+      bucket.year.distance += dist
+      bucket.year.duration += dur
+      bucket.year.elevation += elev
+    }
+    if (a.startDate && a.startDate >= fourWeeksAgo) {
+      bucket.last4.activities++
+      bucket.last4.distance += dist
+      bucket.last4.duration += dur
+      bucket.last4.elevation += elev
+    }
+  }
+
+  const sportStats: SportCategoryStats[] = SPORT_CATEGORIES
+    .filter((cat) => perCategory.has(cat.key))
+    .map((cat) => {
+      const b = perCategory.get(cat.key)!
+      return {
+        key: cat.key,
+        label: cat.label,
+        weekly: {
+          activitiesPerWeek: b.last4.activities / 4,
+          distancePerWeek: b.last4.distance / 4,
+          durationPerWeek: b.last4.duration / 4,
+          elevationPerWeek: b.last4.elevation / 4,
+        },
+        currentYear: { year: currentYear, ...b.year },
+        allTime: b.allTime,
+      }
+    })
+    .sort((a, b) => b.allTime.activities - a.allTime.activities)
+
   const prRows = await db
     .select({
       effortId: bestEfforts.id,
@@ -209,6 +293,7 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
     },
     weeklyActivity,
     calendarHeatmap,
+    sportStats,
     lastActivity,
     recentPrs,
   }
