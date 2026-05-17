@@ -131,6 +131,8 @@ async function logout() {
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: $space-6;
+  // Fluid gutter — air comes from the padding, not from a fixed max-width on
+  // every page. ~20px on narrow viewports, ~40px on a 2560px screen.
+  padding: $space-5 clamp(1.25rem, 2.5vw, 2.5rem);
 }
 </style>

@@ -70,6 +70,26 @@ function deltaTone(current: number | null, pr: number | null): string {
   if (d === 0) return 'is-pr'
   return d > 0 ? 'slower' : 'faster'
 }
+
+// Collapse long lists by default — a half-marathon can have 10+ best efforts
+// and 20+ segments, which crowds the side column.
+const PREVIEW_LIMIT = 5
+const showAllBestEfforts = ref(false)
+const showAllSegments = ref(false)
+const visibleBestEfforts = computed(() => {
+  const list = activity.value?.bestEfforts ?? []
+  return showAllBestEfforts.value ? list : list.slice(0, PREVIEW_LIMIT)
+})
+const visibleSegmentEfforts = computed(() => {
+  const list = activity.value?.segmentEfforts ?? []
+  return showAllSegments.value ? list : list.slice(0, PREVIEW_LIMIT)
+})
+const bestEffortsOverflow = computed(
+  () => (activity.value?.bestEfforts?.length ?? 0) - PREVIEW_LIMIT,
+)
+const segmentsOverflow = computed(
+  () => (activity.value?.segmentEfforts?.length ?? 0) - PREVIEW_LIMIT,
+)
 </script>
 
 <template>
@@ -79,7 +99,7 @@ function deltaTone(current: number | null, pr: number | null): string {
   </div>
 
   <div v-else-if="activity" class="detail">
-    <header>
+    <header class="detail-header">
       <NuxtLink to="/activities" class="back">← Activités</NuxtLink>
       <h1>{{ activity.name || 'Sans nom' }}</h1>
       <div class="meta muted">
@@ -92,232 +112,253 @@ function deltaTone(current: number | null, pr: number | null): string {
       </div>
     </header>
 
-    <section class="stats">
-      <div class="stat">
-        <div class="s-value">{{ formatDistance(activity.distance) }}</div>
-        <div class="s-label">Distance</div>
-      </div>
-      <div class="stat">
-        <div class="s-value">{{ formatDuration(activity.movingTime) }}</div>
-        <div class="s-label">Durée</div>
-      </div>
-      <div class="stat">
-        <div class="s-value">{{ formatElevation(activity.totalElevationGain) }}</div>
-        <div class="s-label">D+</div>
-      </div>
-      <div class="stat">
-        <div class="s-value">{{ formatPace(activity.averageSpeed, activity.sportType) }}</div>
-        <div class="s-label">Allure moy.</div>
-      </div>
-      <div class="stat">
-        <div class="s-value">{{ formatHeartRate(activity.averageHeartrate) }}</div>
-        <div class="s-label">FC moy.</div>
-      </div>
-      <div class="stat">
-        <div class="s-value">{{ formatHeartRate(activity.maxHeartrate) }}</div>
-        <div class="s-label">FC max</div>
-      </div>
-      <div class="stat">
-        <div class="s-value">{{ formatScore(activity.score) }}</div>
-        <div class="s-label">Score</div>
-      </div>
-      <div class="stat">
-        <div class="s-value">{{ formatScore(activity.sufferScore) }}</div>
-        <div class="s-label">Suffer Score</div>
-      </div>
-    </section>
+    <div class="main-grid">
+      <div class="primary">
+        <section v-if="hasMap && activity.mapPolyline" class="card map-card">
+          <ActivityMap :polyline="activity.mapPolyline" />
+        </section>
 
-    <section v-if="hasSimilar && similar" class="card suggestions" :class="{ 'is-open': showSimilar }">
-      <button type="button" class="suggestions-header" :aria-expanded="showSimilar" @click="showSimilar = !showSimilar">
-        <span class="chevron" :class="{ 'is-open': showSimilar }">›</span>
-        <h2>Activités similaires</h2>
-        <span class="count-badge">{{ similarCount }}</span>
-        <span class="muted match-mode">
-          {{ similar.matchType === 'segments' ? 'segments partagés' : 'même point de départ' }}
-        </span>
-      </button>
-      <template v-if="showSimilar">
-        <ul class="sug-list">
-          <li
-            v-for="s in similar.items"
-            :key="s.id"
-            class="sug-row"
-            :class="{ 'is-selected': isSimilarSelected(s.id) }"
-          >
-            <label class="sug-select" :title="isSimilarSelected(s.id) ? 'Retirer de la comparaison' : 'Ajouter à la comparaison'">
-              <input
-                type="checkbox"
-                :checked="isSimilarSelected(s.id)"
-                @change="toggleSimilar(s.id)"
-              />
-            </label>
-            <NuxtLink :to="`/activities/${s.id}`" class="sug-link">
-              <div class="sug-left">
-                <div class="date">{{ formatDate(s.startDate) }}</div>
-                <div
-                  class="sim-badge"
-                  :title="similar.matchType === 'segments' && s.sharedSegments ? `${s.sharedSegments} segments en commun` : 'similarité estimée'"
+        <section v-if="hasSplits || hasStreamData" class="card">
+          <div class="profile-header">
+            <h2>Profil</h2>
+            <span v-if="hasStreamData" class="resolution-badge hi">haute résolution</span>
+            <span v-else-if="streamsLoading" class="resolution-badge loading">chargement…</span>
+            <span v-else-if="hasSplits" class="resolution-badge low">par km</span>
+          </div>
+          <ActivityStreamsCharts
+            v-if="hasStreamData && streams"
+            :streams="streams"
+            :sport-type="activity.sportType"
+          />
+          <ActivitySplitsCharts
+            v-else-if="hasSplits"
+            :splits="activity.splits"
+            :sport-type="activity.sportType"
+          />
+        </section>
+
+        <section v-if="hasSimilar && similar" class="card suggestions" :class="{ 'is-open': showSimilar }">
+          <button type="button" class="suggestions-header" :aria-expanded="showSimilar" @click="showSimilar = !showSimilar">
+            <span class="chevron" :class="{ 'is-open': showSimilar }">›</span>
+            <h2>Activités similaires</h2>
+            <span class="count-badge">{{ similarCount }}</span>
+            <span class="muted match-mode">
+              {{ similar.matchType === 'segments' ? 'segments partagés' : 'même point de départ' }}
+            </span>
+          </button>
+          <template v-if="showSimilar">
+            <ul class="sug-list">
+              <li
+                v-for="s in similar.items"
+                :key="s.id"
+                class="sug-row"
+                :class="{ 'is-selected': isSimilarSelected(s.id) }"
+              >
+                <label class="sug-select" :title="isSimilarSelected(s.id) ? 'Retirer de la comparaison' : 'Ajouter à la comparaison'">
+                  <input
+                    type="checkbox"
+                    :checked="isSimilarSelected(s.id)"
+                    @change="toggleSimilar(s.id)"
+                  />
+                </label>
+                <NuxtLink :to="`/activities/${s.id}`" class="sug-link">
+                  <div class="sug-left">
+                    <div class="date">{{ formatDate(s.startDate) }}</div>
+                    <div
+                      class="sim-badge"
+                      :title="similar.matchType === 'segments' && s.sharedSegments ? `${s.sharedSegments} segments en commun` : 'similarité estimée'"
+                    >
+                      {{ Math.round(s.similarity * 100) }} %
+                    </div>
+                  </div>
+                  <div class="sug-mid">
+                    <div class="name">{{ s.name || 'Sans nom' }}</div>
+                    <div class="metrics muted">
+                      <span>{{ formatDistance(s.distance) }}</span>
+                      <span>·</span>
+                      <span>{{ formatDuration(s.movingTime) }}</span>
+                      <span>·</span>
+                      <span>{{ formatElevation(s.totalElevationGain) }} D+</span>
+                      <span>·</span>
+                      <span>{{ formatPace(s.averageSpeed, s.sportType) }}</span>
+                      <template v-if="s.averageHeartrate != null">
+                        <span>·</span>
+                        <span>{{ formatHeartRate(s.averageHeartrate) }}</span>
+                      </template>
+                    </div>
+                  </div>
+                </NuxtLink>
+                <NuxtLink
+                  :to="{ path: '/activities/compare', query: { ids: `${activity.id},${s.id}` } }"
+                  class="sug-compare"
                 >
-                  {{ Math.round(s.similarity * 100) }} %
-                </div>
-              </div>
-              <div class="sug-mid">
-                <div class="name">{{ s.name || 'Sans nom' }}</div>
-                <div class="metrics muted">
-                  <span>{{ formatDistance(s.distance) }}</span>
-                  <span>·</span>
-                  <span>{{ formatDuration(s.movingTime) }}</span>
-                  <span>·</span>
-                  <span>{{ formatElevation(s.totalElevationGain) }} D+</span>
-                  <span>·</span>
-                  <span>{{ formatPace(s.averageSpeed, s.sportType) }}</span>
-                  <template v-if="s.averageHeartrate != null">
-                    <span>·</span>
-                    <span>{{ formatHeartRate(s.averageHeartrate) }}</span>
-                  </template>
-                </div>
-              </div>
-            </NuxtLink>
-            <NuxtLink
-              :to="{ path: '/activities/compare', query: { ids: `${activity.id},${s.id}` } }"
-              class="sug-compare"
-            >
-              Comparer
-            </NuxtLink>
-          </li>
-        </ul>
+                  Comparer
+                </NuxtLink>
+              </li>
+            </ul>
 
-        <footer v-if="compareSelectionQuery" class="sug-footer">
-          <span class="muted">
-            {{ selectedSimilar.size + 1 }} activités sélectionnées (celle-ci + {{ selectedSimilar.size }})
-          </span>
-          <NuxtLink
-            :to="{ path: '/activities/compare', query: { ids: compareSelectionQuery } }"
-            class="sug-compare-multi"
-          >
-            Comparer la sélection
-          </NuxtLink>
-        </footer>
-      </template>
-    </section>
-    <section v-else-if="similarLoading" class="card muted-card">
-      <p class="muted">Recherche d'activités similaires…</p>
-    </section>
-
-    <section v-if="hasMap && activity.mapPolyline" class="card">
-      <h2>Trace GPS</h2>
-      <ActivityMap :polyline="activity.mapPolyline" />
-    </section>
-
-    <section v-if="hasBestEfforts" class="card">
-      <h2>Meilleurs efforts</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Distance</th>
-            <th>Temps</th>
-            <th>PR</th>
-            <th>Δ</th>
-            <th>Rang</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="be in activity.bestEfforts" :key="be.id">
-            <td>{{ be.name }}</td>
-            <td class="time">{{ formatDuration(be.elapsedTime) }}</td>
-            <td class="pr-time">{{ formatDuration(be.prTime) }}</td>
-            <td class="delta" :class="deltaTone(be.elapsedTime, be.prTime)">
-              {{ formatTimeDelta(deltaValue(be.elapsedTime, be.prTime)) }}
-            </td>
-            <td>
-              <span v-if="be.prRank" class="badge" :class="`rank-${be.prRank}`">
-                {{ be.prRank === 1 ? 'PR' : `Top ${be.prRank}` }}
+            <footer v-if="compareSelectionQuery" class="sug-footer">
+              <span class="muted">
+                {{ selectedSimilar.size + 1 }} activités sélectionnées (celle-ci + {{ selectedSimilar.size }})
               </span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section v-if="hasSegmentEfforts" class="card">
-      <h2>Segments</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Segment</th>
-            <th>Distance</th>
-            <th>Temps</th>
-            <th>PR</th>
-            <th>Δ</th>
-            <th>FC moy.</th>
-            <th>Rang</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="se in activity.segmentEfforts" :key="se.id">
-            <td class="seg-name">
-              <NuxtLink :to="`/segments/${se.segmentId}`">{{ se.name }}</NuxtLink>
-            </td>
-            <td>{{ formatDistance(se.distance) }}</td>
-            <td class="time">{{ formatDuration(se.elapsedTime) }}</td>
-            <td class="pr-time">{{ formatDuration(se.prTime) }}</td>
-            <td class="delta" :class="deltaTone(se.elapsedTime, se.prTime)">
-              {{ formatTimeDelta(deltaValue(se.elapsedTime, se.prTime)) }}
-            </td>
-            <td>{{ formatHeartRate(se.averageHeartrate) }}</td>
-            <td>
-              <span v-if="se.prRank" class="badge" :class="`rank-${se.prRank}`">
-                {{ se.prRank === 1 ? 'PR' : `Top ${se.prRank}` }}
-              </span>
-              <span v-else-if="se.komRank" class="badge kom">KOM {{ se.komRank }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section v-if="hasSplits || hasStreamData" class="card">
-      <div class="profile-header">
-        <h2>Profil</h2>
-        <span v-if="hasStreamData" class="resolution-badge hi">haute résolution</span>
-        <span v-else-if="streamsLoading" class="resolution-badge loading">chargement…</span>
-        <span v-else-if="hasSplits" class="resolution-badge low">par km</span>
+              <NuxtLink
+                :to="{ path: '/activities/compare', query: { ids: compareSelectionQuery } }"
+                class="sug-compare-multi"
+              >
+                Comparer la sélection
+              </NuxtLink>
+            </footer>
+          </template>
+        </section>
+        <section v-else-if="similarLoading" class="card muted-card">
+          <p class="muted">Recherche d'activités similaires…</p>
+        </section>
       </div>
-      <ActivityStreamsCharts
-        v-if="hasStreamData && streams"
-        :streams="streams"
-        :sport-type="activity.sportType"
-      />
-      <ActivitySplitsCharts
-        v-else-if="hasSplits"
-        :splits="activity.splits"
-        :sport-type="activity.sportType"
-      />
-    </section>
 
-    <section v-if="hasSplits" class="card">
-      <h2>Splits</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Km</th>
-            <th>Temps</th>
-            <th>Allure</th>
-            <th>D+</th>
-            <th>FC moy.</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="sp in activity.splits" :key="sp.split ?? 0">
-            <td>{{ sp.split }}</td>
-            <td>{{ formatDuration(sp.movingTime) }}</td>
-            <td>{{ formatPace(sp.averageSpeed, activity.sportType) }}</td>
-            <td>{{ formatElevation(sp.elevationDifference) }}</td>
-            <td>{{ formatHeartRate(sp.averageHeartrate) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
+      <aside class="secondary">
+        <section class="card stats-card">
+          <div class="stats">
+            <div class="stat">
+              <div class="s-value">{{ formatDistance(activity.distance) }}</div>
+              <div class="s-label">Distance</div>
+            </div>
+            <div class="stat">
+              <div class="s-value">{{ formatDuration(activity.movingTime) }}</div>
+              <div class="s-label">Durée</div>
+            </div>
+            <div class="stat">
+              <div class="s-value">{{ formatElevation(activity.totalElevationGain) }}</div>
+              <div class="s-label">D+</div>
+            </div>
+            <div class="stat">
+              <div class="s-value">{{ formatPace(activity.averageSpeed, activity.sportType) }}</div>
+              <div class="s-label">Allure moy.</div>
+            </div>
+            <div class="stat">
+              <div class="s-value">{{ formatHeartRate(activity.averageHeartrate) }}</div>
+              <div class="s-label">FC moy.</div>
+            </div>
+            <div class="stat">
+              <div class="s-value">{{ formatHeartRate(activity.maxHeartrate) }}</div>
+              <div class="s-label">FC max</div>
+            </div>
+            <div class="stat">
+              <div class="s-value">{{ formatScore(activity.score) }}</div>
+              <div class="s-label">Score</div>
+            </div>
+            <div class="stat">
+              <div class="s-value">{{ formatScore(activity.sufferScore) }}</div>
+              <div class="s-label">Suffer Score</div>
+            </div>
+          </div>
+        </section>
+
+        <section v-if="hasBestEfforts" class="card">
+          <h2>Meilleurs efforts</h2>
+          <table class="efforts-table">
+            <thead>
+              <tr>
+                <th>Distance</th>
+                <th>Temps</th>
+                <th>PR</th>
+                <th>Δ</th>
+                <th>Rang</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="be in visibleBestEfforts" :key="be.id">
+                <td>{{ be.name }}</td>
+                <td class="time">{{ formatDuration(be.elapsedTime) }}</td>
+                <td class="pr-time">{{ formatDuration(be.prTime) }}</td>
+                <td class="delta" :class="deltaTone(be.elapsedTime, be.prTime)">
+                  {{ formatTimeDelta(deltaValue(be.elapsedTime, be.prTime)) }}
+                </td>
+                <td>
+                  <span v-if="be.prRank" class="badge" :class="`rank-${be.prRank}`">
+                    {{ be.prRank === 1 ? 'PR' : `Top ${be.prRank}` }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <button
+            v-if="bestEffortsOverflow > 0"
+            type="button"
+            class="show-more"
+            @click="showAllBestEfforts = !showAllBestEfforts"
+          >
+            {{ showAllBestEfforts ? 'Voir moins' : `Voir ${bestEffortsOverflow} de plus` }}
+          </button>
+        </section>
+
+        <section v-if="hasSegmentEfforts" class="card">
+          <h2>Segments</h2>
+          <table class="segments-table">
+            <thead>
+              <tr>
+                <th>Segment</th>
+                <th>Distance</th>
+                <th>Temps</th>
+                <th>PR</th>
+                <th>Δ</th>
+                <th>Rang</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="se in visibleSegmentEfforts" :key="se.id">
+                <td class="seg-name">
+                  <NuxtLink :to="`/segments/${se.segmentId}`">{{ se.name }}</NuxtLink>
+                </td>
+                <td>{{ formatDistance(se.distance) }}</td>
+                <td class="time">{{ formatDuration(se.elapsedTime) }}</td>
+                <td class="pr-time">{{ formatDuration(se.prTime) }}</td>
+                <td class="delta" :class="deltaTone(se.elapsedTime, se.prTime)">
+                  {{ formatTimeDelta(deltaValue(se.elapsedTime, se.prTime)) }}
+                </td>
+                <td>
+                  <span v-if="se.prRank" class="badge" :class="`rank-${se.prRank}`">
+                    {{ se.prRank === 1 ? 'PR' : `Top ${se.prRank}` }}
+                  </span>
+                  <span v-else-if="se.komRank" class="badge kom">KOM {{ se.komRank }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <button
+            v-if="segmentsOverflow > 0"
+            type="button"
+            class="show-more"
+            @click="showAllSegments = !showAllSegments"
+          >
+            {{ showAllSegments ? 'Voir moins' : `Voir ${segmentsOverflow} de plus` }}
+          </button>
+        </section>
+
+        <section v-if="hasSplits" class="card">
+          <h2>Splits</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Km</th>
+                <th>Temps</th>
+                <th>Allure</th>
+                <th>D+</th>
+                <th>FC moy.</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="sp in activity.splits" :key="sp.split ?? 0">
+                <td>{{ sp.split }}</td>
+                <td>{{ formatDuration(sp.movingTime) }}</td>
+                <td>{{ formatPace(sp.averageSpeed, activity.sportType) }}</td>
+                <td>{{ formatElevation(sp.elevationDifference) }}</td>
+                <td>{{ formatHeartRate(sp.averageHeartrate) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -325,8 +366,7 @@ function deltaTone(current: number | null, pr: number | null): string {
 .detail {
   display: flex;
   flex-direction: column;
-  gap: $space-5;
-  max-width: 1000px;
+  gap: $space-4;
 }
 
 .back {
@@ -338,13 +378,47 @@ function deltaTone(current: number | null, pr: number | null): string {
   &:hover { color: $color-text; }
 }
 
-header h1 { margin-bottom: $space-2; }
+.detail-header h1 {
+  margin: 0 0 $space-2;
+  font-size: $fs-2xl;
+}
 
 .meta {
   display: flex;
   align-items: center;
   gap: $space-2;
   font-size: $fs-sm;
+}
+
+.main-grid {
+  display: grid;
+  gap: $space-4;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: $bp-xl) {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.primary,
+.secondary {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  min-width: 0;
+}
+
+.map-card {
+  padding: 0;
+  overflow: hidden;
+
+  // ActivityMap renders a 420px box by default — boost it when it owns a tall
+  // grid column.
+  :deep(.map) {
+    height: 480px;
+    border-radius: 0;
+  }
 }
 
 .tag {
@@ -359,29 +433,41 @@ header h1 { margin-bottom: $space-2; }
 
 .muted { color: $color-text-muted; margin: 0; }
 
+.stats-card { padding: 0; }
+
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: $space-3;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  // Slim 1px hairlines between cells, drawn via the background trick: the
+  // grid bg shows through the gap.
+  background: $color-border;
+  gap: 1px;
+  border-radius: $radius-lg;
+  overflow: hidden;
+
+  @media (min-width: $bp-sm) and (max-width: ($bp-xl - 1px)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .stat {
   background: $color-surface;
-  border: 1px solid $color-border;
-  border-radius: $radius-md;
-  padding: $space-4;
+  padding: $space-3 $space-4;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 
   .s-value {
     font-size: $fs-xl;
     font-weight: $fw-semibold;
     font-variant-numeric: tabular-nums;
+    line-height: 1.15;
   }
   .s-label {
     font-size: $fs-xs;
     color: $color-text-muted;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    margin-top: $space-1;
   }
 }
 
@@ -389,8 +475,30 @@ header h1 { margin-bottom: $space-2; }
   margin-bottom: $space-3;
 }
 
+.show-more {
+  margin-top: $space-3;
+  padding: $space-2 $space-3;
+  width: 100%;
+  background: transparent;
+  border: 1px dashed $color-border;
+  border-radius: $radius-sm;
+  color: $color-text-muted;
+  font-size: $fs-sm;
+  font-weight: $fw-medium;
+
+  &:hover {
+    border-style: solid;
+    border-color: $color-primary;
+    color: $color-text;
+  }
+}
+
 table {
   width: 100%;
+  // Fixed layout so explicit column widths are respected — without this, long
+  // segment names push the numeric columns and the rank badge spills outside
+  // the card (and gets clipped by .content's overflow-x: hidden).
+  table-layout: fixed;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 
@@ -399,6 +507,9 @@ table {
     padding: $space-2 $space-3;
     border-bottom: 1px solid $color-border;
     font-size: $fs-sm;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   th {
@@ -414,16 +525,32 @@ table {
   }
 }
 
-.seg-name {
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+// 6-column segments table: name flexes, numeric/badge columns are sized to
+// fit their longest realistic values without truncating.
+//   "5,72 km" (Distance) → ≈ 88px with padding
+//   "42'57\"" (Temps/PR) → ≈ 84px with padding
+//   "+3'17\"" (Δ)        → ≈ 76px with padding
+//   "Top 3" badge (Rang) → ≈ 80px with padding
+.segments-table {
+  th:nth-child(2), td:nth-child(2) { width: 88px; } // Distance
+  th:nth-child(3), td:nth-child(3) { width: 84px; } // Temps
+  th:nth-child(4), td:nth-child(4) { width: 84px; } // PR
+  th:nth-child(5), td:nth-child(5) { width: 76px; } // Δ
+  th:nth-child(6), td:nth-child(6) { width: 80px; } // Rang
+}
 
-  a {
-    color: $color-text;
-    &:hover { color: $color-primary; }
-  }
+// 5-column best-efforts table. Distance name (col 1) flexes for "5k" / "Demi
+// Marathon" / etc. Same numeric widths as segments.
+.efforts-table {
+  th:nth-child(2), td:nth-child(2) { width: 84px; } // Temps
+  th:nth-child(3), td:nth-child(3) { width: 84px; } // PR
+  th:nth-child(4), td:nth-child(4) { width: 76px; } // Δ
+  th:nth-child(5), td:nth-child(5) { width: 80px; } // Rang
+}
+
+.seg-name a {
+  color: $color-text;
+  &:hover { color: $color-primary; }
 }
 
 table .time {
