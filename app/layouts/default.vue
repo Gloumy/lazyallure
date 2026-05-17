@@ -41,7 +41,8 @@ async function logout() {
 <style lang="scss" scoped>
 .shell {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .sidebar {
@@ -53,6 +54,7 @@ async function logout() {
   display: flex;
   flex-direction: column;
   gap: $space-5;
+  overflow-y: auto; // safety net if the nav grows beyond viewport on tiny screens
 }
 
 .brand {
@@ -125,7 +127,10 @@ async function logout() {
 
 .content {
   flex: 1;
-  padding: $space-6;
+  min-width: 0; // allow flex item to shrink so wide tables/charts don't blow out
+  height: 100%;
   overflow-y: auto;
+  overflow-x: hidden;
+  padding: $space-6;
 }
 </style>

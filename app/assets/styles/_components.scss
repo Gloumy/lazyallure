@@ -10,6 +10,10 @@ html, body, #__nuxt {
   margin: 0;
 }
 
+// Lock the viewport — the app shell handles its own scrolling so the sidebar
+// stays anchored and only the central content scrolls.
+html, body { overflow: hidden; }
+
 body {
   background: $color-bg;
 }
