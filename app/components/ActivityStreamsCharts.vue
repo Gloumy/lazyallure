@@ -13,6 +13,14 @@ const props = defineProps<{
 const PACE_SPORTS = new Set(['Run', 'TrailRun', 'VirtualRun', 'Hike', 'Walk'])
 const isPaceSport = computed(() => PACE_SPORTS.has(props.sportType ?? ''))
 
+// Treat samples below these speeds as "stopped" — drops the 900:00/km pace
+// spikes caused by red lights, waiting at the start, tying a shoe, etc.
+const STOPPED_SPEED_PACE = 0.5 // ≈ 33:20/km for pace sports
+const STOPPED_SPEED_OTHER = 0.8 // ≈ 2.9 km/h
+function isMoving(speedMs: number): boolean {
+  return speedMs >= (isPaceSport.value ? STOPPED_SPEED_PACE : STOPPED_SPEED_OTHER)
+}
+
 const distanceKm = computed(() => props.streams.distance?.map((d) => d / 1000) ?? [])
 
 const hasHR = computed(() => (props.streams.heartrate?.length ?? 0) > 0)
@@ -39,7 +47,7 @@ const speedChart = computed<ChartData<'line'>>(() => ({
     {
       label: isPaceSport.value ? 'Allure' : 'Vitesse',
       data: buildPoints(props.streams.velocitySmooth, (v) => {
-        if (!v || v <= 0) return null
+        if (!v || v <= 0 || !isMoving(v)) return null
         return isPaceSport.value ? 1000 / v / 60 : v * 3.6
       }),
       borderColor: '#fc5200',

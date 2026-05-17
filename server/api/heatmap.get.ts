@@ -13,6 +13,10 @@ export default defineEventHandler(async (event): Promise<HeatmapResponse> => {
       id: activities.id,
       sportType: activities.sportType,
       polyline: activities.mapPolyline,
+      name: activities.name,
+      startDate: activities.startDate,
+      distance: activities.distance,
+      movingTime: activities.movingTime,
     })
     .from(activities)
     .where(
@@ -24,10 +28,16 @@ export default defineEventHandler(async (event): Promise<HeatmapResponse> => {
     )
 
   const items = rows
-    .filter((r): r is { id: number; sportType: string | null; polyline: string } =>
-      r.polyline != null && r.polyline.length > 0,
-    )
-    .map((r) => ({ id: r.id, sportType: r.sportType, polyline: r.polyline }))
+    .filter((r) => r.polyline != null && r.polyline.length > 0)
+    .map((r) => ({
+      id: r.id,
+      sportType: r.sportType,
+      polyline: r.polyline!,
+      name: r.name,
+      startDate: r.startDate ? r.startDate.toISOString() : null,
+      distance: r.distance,
+      movingTime: r.movingTime,
+    }))
 
   return { items }
 })

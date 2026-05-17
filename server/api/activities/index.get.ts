@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, isNotNull, lte, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gte, ilike, isNotNull, lte, sql } from 'drizzle-orm'
 import { useDb } from '../../db'
 import { activities, bestEfforts } from '../../db/schema'
 import { requireCurrentUser } from '../../utils/auth'
@@ -20,6 +20,12 @@ function parseBool(value: unknown): boolean {
   return value === '1' || value === 'true' || value === true
 }
 
+function parsePositiveNumber(value: unknown): number | undefined {
+  if (value == null || value === '') return undefined
+  const n = Number(value)
+  return Number.isFinite(n) && n >= 0 ? n : undefined
+}
+
 export default defineEventHandler(async (event): Promise<ActivitiesListResponse> => {
   const user = await requireCurrentUser(event)
   const query = getQuery(event)
@@ -30,11 +36,21 @@ export default defineEventHandler(async (event): Promise<ActivitiesListResponse>
   const from = parseString(query.from)
   const to = parseString(query.to)
   const prOnly = parseBool(query.prOnly)
+  const q = parseString(query.q)
+  // Distance inputs are in km (UI-friendly); stored in meters.
+  const minDistanceKm = parsePositiveNumber(query.minDistance)
+  const maxDistanceKm = parsePositiveNumber(query.maxDistance)
 
   const conditions = [eq(activities.userId, user.id)]
   if (sportType) conditions.push(eq(activities.sportType, sportType))
   if (from) conditions.push(gte(activities.startDate, new Date(from)))
   if (to) conditions.push(lte(activities.startDate, new Date(to)))
+  if (q) {
+    const pattern = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`
+    conditions.push(ilike(activities.name, pattern))
+  }
+  if (minDistanceKm != null) conditions.push(gte(activities.distance, minDistanceKm * 1000))
+  if (maxDistanceKm != null) conditions.push(lte(activities.distance, maxDistanceKm * 1000))
   if (prOnly) {
     conditions.push(
       sql`EXISTS (

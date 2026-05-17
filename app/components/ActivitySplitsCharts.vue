@@ -13,6 +13,22 @@ const props = defineProps<{
 const PACE_SPORTS = new Set(['Run', 'TrailRun', 'VirtualRun', 'Hike', 'Walk'])
 const isPaceSport = computed(() => PACE_SPORTS.has(props.sportType ?? ''))
 
+// Strava's split `averageSpeed` is computed from elapsed time (includes stops),
+// so a km with a 2-min red light reads as a ridiculously slow split. Prefer the
+// moving-time-based pace when `movingTime` and `distance` are present, then
+// drop residual "stopped" samples with a speed threshold.
+const STOPPED_SPEED_PACE = 0.5
+const STOPPED_SPEED_OTHER = 0.8
+function splitSpeedMs(s: ActivityDetailSplit): number | null {
+  if (s.distance != null && s.movingTime != null && s.movingTime > 0) {
+    return s.distance / s.movingTime
+  }
+  return s.averageSpeed
+}
+function isMoving(speedMs: number): boolean {
+  return speedMs >= (isPaceSport.value ? STOPPED_SPEED_PACE : STOPPED_SPEED_OTHER)
+}
+
 const labels = computed(() => props.splits.map((s) => String(s.split ?? '?')))
 
 const hasHR = computed(() => props.splits.some((s) => s.averageHeartrate != null))
@@ -27,8 +43,9 @@ const paceChart = computed<ChartData<'bar'>>(() => ({
     {
       label: isPaceSport.value ? 'Allure' : 'Vitesse',
       data: props.splits.map((s) => {
-        if (!s.averageSpeed || s.averageSpeed <= 0) return null
-        return isPaceSport.value ? 1000 / s.averageSpeed / 60 : s.averageSpeed * 3.6
+        const speed = splitSpeedMs(s)
+        if (speed == null || speed <= 0 || !isMoving(speed)) return null
+        return isPaceSport.value ? 1000 / speed / 60 : speed * 3.6
       }) as number[],
       backgroundColor: '#fc5200',
       borderRadius: 3,

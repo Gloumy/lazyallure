@@ -9,6 +9,9 @@ const sportType = ref(toStr(route.query.sportType))
 const from = ref(toStr(route.query.from))
 const to = ref(toStr(route.query.to))
 const prOnly = ref(route.query.prOnly === '1')
+const q = ref(toStr(route.query.q))
+const minDistance = ref(toStr(route.query.minDistance))
+const maxDistance = ref(toStr(route.query.maxDistance))
 const perPage = 25
 
 function toInt(v: unknown, fallback: number): number {
@@ -26,17 +29,20 @@ const query = computed(() => ({
   ...(from.value ? { from: from.value } : {}),
   ...(to.value ? { to: to.value } : {}),
   ...(prOnly.value ? { prOnly: '1' } : {}),
+  ...(q.value ? { q: q.value } : {}),
+  ...(minDistance.value ? { minDistance: minDistance.value } : {}),
+  ...(maxDistance.value ? { maxDistance: maxDistance.value } : {}),
 }))
 
 const { data, pending } = await useFetch<ActivitiesListResponse>('/api/activities', { query })
 
 // Sync filters back to the URL (no scroll, replace history entries)
-watch(query, (q) => {
-  router.replace({ query: q as Record<string, string | number> })
+watch(query, (next) => {
+  router.replace({ query: next as Record<string, string | number> })
 }, { deep: true })
 
 // Reset page when filters change
-watch([sportType, from, to, prOnly], () => {
+watch([sportType, from, to, prOnly, q, minDistance, maxDistance], () => {
   page.value = 1
 })
 
@@ -55,7 +61,32 @@ function resetFilters() {
   from.value = ''
   to.value = ''
   prOnly.value = false
+  q.value = ''
+  minDistance.value = ''
+  maxDistance.value = ''
   page.value = 1
+}
+
+// Selection — kept in a Set so it survives pagination and filter changes.
+const selected = ref<Set<number>>(new Set())
+function isSelected(id: number) {
+  return selected.value.has(id)
+}
+function toggleSelected(id: number) {
+  const next = new Set(selected.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selected.value = next
+}
+function clearSelection() {
+  selected.value = new Set()
+}
+const selectedCount = computed(() => selected.value.size)
+const canCompare = computed(() => selectedCount.value >= 2)
+function goCompare() {
+  if (!canCompare.value) return
+  const ids = Array.from(selected.value).join(',')
+  router.push({ path: '/activities/compare', query: { ids } })
 }
 </script>
 
@@ -67,6 +98,11 @@ function resetFilters() {
     </header>
 
     <section class="filters card">
+      <div class="field grow">
+        <label>Nom</label>
+        <input v-model.trim="q" type="search" placeholder="Rechercher…" />
+      </div>
+
       <div class="field">
         <label>Sport</label>
         <select v-model="sportType">
@@ -87,6 +123,16 @@ function resetFilters() {
         <input v-model="to" type="date" />
       </div>
 
+      <div class="field narrow">
+        <label>Distance min (km)</label>
+        <input v-model="minDistance" type="number" min="0" step="0.1" inputmode="decimal" />
+      </div>
+
+      <div class="field narrow">
+        <label>Distance max (km)</label>
+        <input v-model="maxDistance" type="number" min="0" step="0.1" inputmode="decimal" />
+      </div>
+
       <div class="field checkbox">
         <label>
           <input v-model="prOnly" type="checkbox" />
@@ -94,7 +140,11 @@ function resetFilters() {
         </label>
       </div>
 
-      <button class="reset" :disabled="!sportType && !from && !to && !prOnly" @click="resetFilters">
+      <button
+        class="reset"
+        :disabled="!sportType && !from && !to && !prOnly && !q && !minDistance && !maxDistance"
+        @click="resetFilters"
+      >
         Réinitialiser
       </button>
     </section>
@@ -108,7 +158,19 @@ function resetFilters() {
     </section>
 
     <ul v-else-if="data" class="feed">
-      <li v-for="item in data.items" :key="item.id" class="row">
+      <li
+        v-for="item in data.items"
+        :key="item.id"
+        class="row"
+        :class="{ 'is-selected': isSelected(item.id) }"
+      >
+        <label class="select-cell" :title="isSelected(item.id) ? 'Retirer de la comparaison' : 'Sélectionner pour comparer'">
+          <input
+            type="checkbox"
+            :checked="isSelected(item.id)"
+            @change="toggleSelected(item.id)"
+          />
+        </label>
         <NuxtLink :to="`/activities/${item.id}`" class="row-link">
           <div class="row-left">
             <div class="date">{{ formatDate(item.startDate) }}</div>
@@ -153,6 +215,23 @@ function resetFilters() {
       <span class="muted">Page {{ page }} / {{ totalPages }}</span>
       <button :disabled="page >= totalPages" @click="nextPage">Suivant →</button>
     </nav>
+
+    <Transition name="slide-up">
+      <div v-if="selectedCount > 0" class="compare-bar">
+        <span class="count">
+          {{ selectedCount }} sélectionnée{{ selectedCount > 1 ? 's' : '' }}
+        </span>
+        <span v-if="!canCompare" class="hint muted">
+          Sélectionnez au moins 2 activités
+        </span>
+        <div class="bar-actions">
+          <button class="ghost" @click="clearSelection">Effacer</button>
+          <button class="primary" :disabled="!canCompare" @click="goCompare">
+            Comparer
+          </button>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -186,7 +265,11 @@ header h1 { margin-bottom: $space-1; }
     letter-spacing: 0.04em;
   }
 
-  select, input[type='date'] {
+  select,
+  input[type='date'],
+  input[type='search'],
+  input[type='number'],
+  input[type='text'] {
     background: $color-surface-alt;
     color: $color-text;
     border: 1px solid $color-border;
@@ -200,6 +283,16 @@ header h1 { margin-bottom: $space-1; }
       border-color: $color-primary;
     }
   }
+}
+
+.field.grow {
+  flex: 1 1 200px;
+
+  input { min-width: 0; width: 100%; }
+}
+
+.field.narrow {
+  input { min-width: 0; width: 120px; }
 }
 
 .field.checkbox {
@@ -246,10 +339,33 @@ header h1 { margin-bottom: $space-1; }
   background: $color-surface;
   border: 1px solid $color-border;
   border-radius: $radius-md;
-  transition: border-color 120ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: stretch;
 
   &:hover {
     border-color: $color-primary;
+  }
+
+  &.is-selected {
+    border-color: $color-primary;
+    background: rgba(252, 82, 0, 0.06);
+  }
+}
+
+.select-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 $space-2 0 $space-3;
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    accent-color: $color-primary;
+    cursor: pointer;
   }
 }
 
@@ -353,5 +469,66 @@ header h1 { margin-bottom: $space-1; }
     gap: $space-3;
   }
   .metric { align-items: flex-start; }
+}
+
+.compare-bar {
+  position: sticky;
+  bottom: $space-4;
+  margin-top: $space-4;
+  display: flex;
+  align-items: center;
+  gap: $space-4;
+  padding: $space-3 $space-4;
+  background: $color-surface;
+  border: 1px solid $color-primary;
+  border-radius: $radius-md;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  z-index: 10;
+
+  .count {
+    font-weight: $fw-semibold;
+    color: $color-text;
+  }
+
+  .hint { font-size: $fs-sm; }
+
+  .bar-actions {
+    margin-left: auto;
+    display: flex;
+    gap: $space-2;
+  }
+
+  button {
+    padding: $space-2 $space-4;
+    border-radius: $radius-sm;
+    font-weight: $fw-semibold;
+    border: 1px solid transparent;
+
+    &.ghost {
+      background: transparent;
+      color: $color-text-muted;
+      border-color: $color-border;
+
+      &:hover { color: $color-text; border-color: $color-text-muted; }
+    }
+
+    &.primary {
+      background: $color-primary;
+      color: white;
+
+      &:hover:not(:disabled) { filter: brightness(1.1); }
+      &:disabled { opacity: 0.5; cursor: not-allowed; }
+    }
+  }
+}
+
+.slide-up-enter-active,
+.slide-up-leave-active {
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+.slide-up-enter-from,
+.slide-up-leave-to {
+  transform: translateY(12px);
+  opacity: 0;
 }
 </style>
