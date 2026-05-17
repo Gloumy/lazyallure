@@ -59,6 +59,28 @@ export interface ActivityDetailSplit {
   paceZone: number | null
 }
 
+export interface SimilarActivity {
+  id: number
+  name: string | null
+  startDate: string | null
+  sportType: string | null
+  distance: number | null
+  movingTime: number | null
+  totalElevationGain: number | null
+  averageSpeed: number | null
+  averageHeartrate: number | null
+  score: number | null
+  hasPr: boolean
+  similarity: number // 0..1 Jaccard for 'segments', heuristic 0..1 for 'route'
+  matchType: 'segments' | 'route'
+  sharedSegments: number | null
+}
+
+export interface SimilarActivitiesResponse {
+  items: SimilarActivity[]
+  matchType: 'segments' | 'route' | 'none'
+}
+
 export interface ActivityDetailResponse {
   id: number
   name: string | null

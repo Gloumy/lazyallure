@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import type { ActivityDetailResponse } from '~~/shared/types/activities'
+import type {
+  ActivityDetailResponse,
+  SimilarActivitiesResponse,
+} from '~~/shared/types/activities'
 import type { ActivityStreamsResponse } from '~~/shared/types/streams'
 
 const route = useRoute()
@@ -11,8 +14,35 @@ const { data: activity, error } = await useFetch<ActivityDetailResponse>(
 
 const { data: streams, status: streamsStatus } = useFetch<ActivityStreamsResponse>(
   () => `/api/activities/${id.value}/streams`,
-  { lazy: true, server: false },
+  { lazy: true },
 )
+
+const { data: similar, status: similarStatus } = useFetch<SimilarActivitiesResponse>(
+  () => `/api/activities/${id.value}/similar`,
+  { lazy: true },
+)
+
+const similarLoading = computed(() => similarStatus.value === 'pending')
+const similarCount = computed(() => similar.value?.items.length ?? 0)
+const hasSimilar = computed(() => similarCount.value > 0)
+const showSimilar = ref(false)
+
+// Multi-select among suggestions. Current activity is always included in the
+// comparison, so the count shown is selectedSimilar.size + 1.
+const selectedSimilar = ref<Set<number>>(new Set())
+function toggleSimilar(id: number) {
+  const next = new Set(selectedSimilar.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selectedSimilar.value = next
+}
+function isSimilarSelected(id: number) {
+  return selectedSimilar.value.has(id)
+}
+const compareSelectionQuery = computed(() => {
+  if (!activity.value || selectedSimilar.value.size === 0) return null
+  return `${activity.value.id},${Array.from(selectedSimilar.value).join(',')}`
+})
 
 const hasMap = computed(() => Boolean(activity.value?.mapPolyline))
 const hasBestEfforts = computed(() => (activity.value?.bestEfforts?.length ?? 0) > 0)
@@ -97,6 +127,83 @@ function deltaTone(current: number | null, pr: number | null): string {
       </div>
     </section>
 
+    <section v-if="hasSimilar && similar" class="card suggestions" :class="{ 'is-open': showSimilar }">
+      <button type="button" class="suggestions-header" :aria-expanded="showSimilar" @click="showSimilar = !showSimilar">
+        <span class="chevron" :class="{ 'is-open': showSimilar }">›</span>
+        <h2>Activités similaires</h2>
+        <span class="count-badge">{{ similarCount }}</span>
+        <span class="muted match-mode">
+          {{ similar.matchType === 'segments' ? 'segments partagés' : 'même point de départ' }}
+        </span>
+      </button>
+      <template v-if="showSimilar">
+        <ul class="sug-list">
+          <li
+            v-for="s in similar.items"
+            :key="s.id"
+            class="sug-row"
+            :class="{ 'is-selected': isSimilarSelected(s.id) }"
+          >
+            <label class="sug-select" :title="isSimilarSelected(s.id) ? 'Retirer de la comparaison' : 'Ajouter à la comparaison'">
+              <input
+                type="checkbox"
+                :checked="isSimilarSelected(s.id)"
+                @change="toggleSimilar(s.id)"
+              />
+            </label>
+            <NuxtLink :to="`/activities/${s.id}`" class="sug-link">
+              <div class="sug-left">
+                <div class="date">{{ formatDate(s.startDate) }}</div>
+                <div
+                  class="sim-badge"
+                  :title="similar.matchType === 'segments' && s.sharedSegments ? `${s.sharedSegments} segments en commun` : 'similarité estimée'"
+                >
+                  {{ Math.round(s.similarity * 100) }} %
+                </div>
+              </div>
+              <div class="sug-mid">
+                <div class="name">{{ s.name || 'Sans nom' }}</div>
+                <div class="metrics muted">
+                  <span>{{ formatDistance(s.distance) }}</span>
+                  <span>·</span>
+                  <span>{{ formatDuration(s.movingTime) }}</span>
+                  <span>·</span>
+                  <span>{{ formatElevation(s.totalElevationGain) }} D+</span>
+                  <span>·</span>
+                  <span>{{ formatPace(s.averageSpeed, s.sportType) }}</span>
+                  <template v-if="s.averageHeartrate != null">
+                    <span>·</span>
+                    <span>{{ formatHeartRate(s.averageHeartrate) }}</span>
+                  </template>
+                </div>
+              </div>
+            </NuxtLink>
+            <NuxtLink
+              :to="{ path: '/activities/compare', query: { ids: `${activity.id},${s.id}` } }"
+              class="sug-compare"
+            >
+              Comparer
+            </NuxtLink>
+          </li>
+        </ul>
+
+        <footer v-if="compareSelectionQuery" class="sug-footer">
+          <span class="muted">
+            {{ selectedSimilar.size + 1 }} activités sélectionnées (celle-ci + {{ selectedSimilar.size }})
+          </span>
+          <NuxtLink
+            :to="{ path: '/activities/compare', query: { ids: compareSelectionQuery } }"
+            class="sug-compare-multi"
+          >
+            Comparer la sélection
+          </NuxtLink>
+        </footer>
+      </template>
+    </section>
+    <section v-else-if="similarLoading" class="card muted-card">
+      <p class="muted">Recherche d'activités similaires…</p>
+    </section>
+
     <section v-if="hasMap && activity.mapPolyline" class="card">
       <h2>Trace GPS</h2>
       <ActivityMap :polyline="activity.mapPolyline" />
@@ -172,24 +279,20 @@ function deltaTone(current: number | null, pr: number | null): string {
     <section v-if="hasSplits || hasStreamData" class="card">
       <div class="profile-header">
         <h2>Profil</h2>
-        <ClientOnly>
-          <span v-if="hasStreamData" class="resolution-badge hi">haute résolution</span>
-          <span v-else-if="streamsLoading" class="resolution-badge loading">chargement…</span>
-          <span v-else-if="hasSplits" class="resolution-badge low">par km</span>
-        </ClientOnly>
+        <span v-if="hasStreamData" class="resolution-badge hi">haute résolution</span>
+        <span v-else-if="streamsLoading" class="resolution-badge loading">chargement…</span>
+        <span v-else-if="hasSplits" class="resolution-badge low">par km</span>
       </div>
-      <ClientOnly>
-        <ActivityStreamsCharts
-          v-if="hasStreamData && streams"
-          :streams="streams"
-          :sport-type="activity.sportType"
-        />
-        <ActivitySplitsCharts
-          v-else-if="hasSplits"
-          :splits="activity.splits"
-          :sport-type="activity.sportType"
-        />
-      </ClientOnly>
+      <ActivityStreamsCharts
+        v-if="hasStreamData && streams"
+        :streams="streams"
+        :sport-type="activity.sportType"
+      />
+      <ActivitySplitsCharts
+        v-else-if="hasSplits"
+        :splits="activity.splits"
+        :sport-type="activity.sportType"
+      />
     </section>
 
     <section v-if="hasSplits" class="card">
@@ -384,5 +487,199 @@ table .delta {
   &.hi { background: $color-accent; color: #0a0a0a; }
   &.low { background: $color-surface-alt; color: $color-text-muted; }
   &.loading { background: $color-surface-alt; color: $color-warn; }
+}
+
+.suggestions { padding: 0; }
+
+.suggestions-header {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: $color-text;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover { background: $color-surface-alt; }
+
+  h2 {
+    margin: 0;
+    font-size: $fs-lg;
+  }
+
+  .match-mode {
+    font-size: $fs-xs;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-left: auto;
+  }
+}
+
+.count-badge {
+  font-size: $fs-xs;
+  font-weight: $fw-bold;
+  letter-spacing: 0.04em;
+  padding: 2px $space-2;
+  border-radius: $radius-pill;
+  background: $color-primary;
+  color: white;
+  min-width: 22px;
+  text-align: center;
+}
+
+.chevron {
+  display: inline-block;
+  font-size: $fs-lg;
+  line-height: 1;
+  color: $color-text-muted;
+  transition: transform 150ms ease;
+
+  &.is-open { transform: rotate(90deg); }
+}
+
+.suggestions.is-open .suggestions-header { border-bottom: 1px solid $color-border; }
+
+.sug-list {
+  list-style: none;
+  margin: 0;
+  padding: $space-3 $space-4;
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.sug-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  background: $color-surface-alt;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  transition: border-color 120ms ease, background-color 120ms ease;
+
+  &:hover { border-color: $color-primary; }
+
+  &.is-selected {
+    border-color: $color-primary;
+    background: rgba(252, 82, 0, 0.08);
+  }
+}
+
+.sug-select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 $space-2 0 $space-3;
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    accent-color: $color-primary;
+    cursor: pointer;
+  }
+}
+
+.sug-footer {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border-top: 1px solid $color-border;
+
+  .muted { margin-right: auto; font-size: $fs-sm; }
+}
+
+.sug-compare-multi {
+  padding: $space-2 $space-4;
+  background: $color-primary;
+  color: white;
+  border-radius: $radius-sm;
+  font-size: $fs-sm;
+  font-weight: $fw-semibold;
+
+  &:hover { color: white; filter: brightness(1.1); }
+}
+
+.sug-link {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: $space-4;
+  padding: $space-3 $space-4;
+  color: $color-text;
+  min-width: 0;
+
+  &:hover { color: $color-text; }
+}
+
+.sug-left {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+
+  .date {
+    font-weight: $fw-semibold;
+    font-size: $fs-sm;
+  }
+}
+
+.sim-badge {
+  font-size: $fs-xs;
+  font-weight: $fw-bold;
+  letter-spacing: 0.04em;
+  padding: 2px $space-2;
+  border-radius: $radius-pill;
+  background: $color-primary;
+  color: white;
+  width: fit-content;
+}
+
+.sug-mid {
+  min-width: 0;
+
+  .name {
+    font-weight: $fw-medium;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-bottom: $space-1;
+  }
+
+  .metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-2;
+    font-size: $fs-sm;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.sug-compare {
+  margin: 0 $space-3;
+  padding: $space-2 $space-3;
+  background: transparent;
+  border: 1px solid $color-border;
+  color: $color-text-muted;
+  border-radius: $radius-sm;
+  font-size: $fs-sm;
+  font-weight: $fw-semibold;
+  white-space: nowrap;
+
+  &:hover {
+    background: $color-primary;
+    color: white;
+    border-color: $color-primary;
+  }
+}
+
+@media (max-width: $bp-lg) {
+  .sug-link {
+    grid-template-columns: 1fr;
+    gap: $space-2;
+  }
+  .sug-left { flex-direction: row; align-items: center; }
 }
 </style>

@@ -9,6 +9,14 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  // App is auth-gated and personal — disable SSR for all pages to avoid
+  // hydration headaches with Leaflet / Chart.js. Using `routeRules` rather
+  // than the global `ssr: false` because the latter breaks vite's server entry
+  // resolution in Nuxt 4.
+  routeRules: {
+    '/**': { ssr: false },
+  },
+
   devServer: { port: 3003 },
 
   modules: ['nuxt-auth-utils'],

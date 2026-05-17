@@ -72,6 +72,17 @@ function colorFor(index: number): string {
   return PALETTE[index % PALETTE.length]!
 }
 
+const tracks = computed(() =>
+  (data.value ?? [])
+    .map((c, i) => ({
+      polyline: c.detail.mapPolyline,
+      color: colorFor(i),
+      label: shortLabel(c.detail),
+    }))
+    .filter((t): t is { polyline: string; color: string; label: string } => Boolean(t.polyline)),
+)
+const hasTracks = computed(() => tracks.value.length > 0)
+
 function shortLabel(a: ActivityDetailResponse): string {
   const date = formatDate(a.startDate)
   if (a.name) return `${date} · ${a.name}`
@@ -581,6 +592,11 @@ const stats = computed<StatRow[]>(() => {
         </NuxtLink>
       </section>
 
+      <section v-if="hasTracks" class="card">
+        <h2>Traces GPS</h2>
+        <CompareTracksMap :tracks="tracks" />
+      </section>
+
       <section class="card stats-card">
         <div class="stats-scroll">
           <table class="stats-table">
@@ -605,48 +621,38 @@ const stats = computed<StatRow[]>(() => {
 
       <section v-if="hasSpeed" class="card">
         <h2>{{ isPaceSport ? 'Allure' : 'Vitesse' }}</h2>
-        <ClientOnly>
-          <div class="chart">
-            <Line :data="speedChart" :options="speedOptions" />
-          </div>
-        </ClientOnly>
+        <div class="chart">
+          <Line :data="speedChart" :options="speedOptions" />
+        </div>
       </section>
 
       <section v-if="hasHR" class="card">
         <h2>Fréquence cardiaque</h2>
-        <ClientOnly>
-          <div class="chart">
-            <Line :data="hrChart" :options="hrOptions" />
-          </div>
-        </ClientOnly>
+        <div class="chart">
+          <Line :data="hrChart" :options="hrOptions" />
+        </div>
       </section>
 
       <section v-if="hasAltitude" class="card">
         <h2>Profil altimétrique</h2>
-        <ClientOnly>
-          <div class="chart">
-            <Line :data="altitudeChart" :options="altitudeOptions" />
-          </div>
-        </ClientOnly>
+        <div class="chart">
+          <Line :data="altitudeChart" :options="altitudeOptions" />
+        </div>
       </section>
 
       <template v-if="hasSplits">
         <section class="card">
           <h2>Splits — {{ isPaceSport ? 'allure' : 'vitesse' }} par km</h2>
-          <ClientOnly>
-            <div class="chart">
-              <Bar :data="splitPaceChart" :options="splitPaceOptions" />
-            </div>
-          </ClientOnly>
+          <div class="chart">
+            <Bar :data="splitPaceChart" :options="splitPaceOptions" />
+          </div>
         </section>
 
         <section v-if="splitsHasHR" class="card">
           <h2>Splits — FC moyenne par km</h2>
-          <ClientOnly>
-            <div class="chart">
-              <Line :data="splitHrChart" :options="splitHrOptions" />
-            </div>
-          </ClientOnly>
+          <div class="chart">
+            <Line :data="splitHrChart" :options="splitHrOptions" />
+          </div>
         </section>
       </template>
 
