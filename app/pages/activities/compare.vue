@@ -556,10 +556,12 @@ const stats = computed<StatRow[]>(() => {
 
 <template>
   <div class="compare">
-    <header>
-      <NuxtLink to="/activities" class="back">← Activités</NuxtLink>
-      <h1>Comparaison</h1>
-      <p v-if="data" class="muted">{{ data.length }} activités</p>
+    <header class="page-header">
+      <div class="title">
+        <NuxtLink to="/activities" class="back">← Activités</NuxtLink>
+        <h1>Comparaison</h1>
+        <span v-if="data" class="total muted">{{ data.length }} activités</span>
+      </div>
     </header>
 
     <section v-if="error" class="card">
@@ -585,82 +587,85 @@ const stats = computed<StatRow[]>(() => {
           <span class="color-dot" :style="{ background: colorFor(i) }"></span>
           <div class="a-name">{{ c.detail.name || 'Sans nom' }}</div>
           <div class="a-meta muted">
+            <span class="sport-icon" aria-hidden="true">{{ sportIcon(c.detail.sportType) }}</span>
             <span>{{ formatDate(c.detail.startDate) }}</span>
-            <span>·</span>
-            <span>{{ formatSportType(c.detail.sportType) }}</span>
           </div>
         </NuxtLink>
       </section>
 
-      <section v-if="hasTracks" class="card">
-        <h2>Traces GPS</h2>
-        <CompareTracksMap :tracks="tracks" />
-      </section>
-
-      <section class="card stats-card">
-        <div class="stats-scroll">
-          <table class="stats-table">
-            <thead>
-              <tr>
-                <th></th>
-                <th v-for="(c, i) in data" :key="c.detail.id">
-                  <span class="color-dot" :style="{ background: colorFor(i) }"></span>
-                  {{ formatDate(c.detail.startDate) }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in stats" :key="row.label">
-                <th class="row-label">{{ row.label }}</th>
-                <td v-for="(v, i) in row.values" :key="i">{{ v }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section v-if="hasSpeed" class="card">
-        <h2>{{ isPaceSport ? 'Allure' : 'Vitesse' }}</h2>
-        <div class="chart">
-          <Line :data="speedChart" :options="speedOptions" />
-        </div>
-      </section>
-
-      <section v-if="hasHR" class="card">
-        <h2>Fréquence cardiaque</h2>
-        <div class="chart">
-          <Line :data="hrChart" :options="hrOptions" />
-        </div>
-      </section>
-
-      <section v-if="hasAltitude" class="card">
-        <h2>Profil altimétrique</h2>
-        <div class="chart">
-          <Line :data="altitudeChart" :options="altitudeOptions" />
-        </div>
-      </section>
-
-      <template v-if="hasSplits">
-        <section class="card">
-          <h2>Splits — {{ isPaceSport ? 'allure' : 'vitesse' }} par km</h2>
-          <div class="chart">
-            <Bar :data="splitPaceChart" :options="splitPaceOptions" />
-          </div>
+      <div class="main-grid">
+        <section v-if="hasTracks" class="card map-card">
+          <CompareTracksMap :tracks="tracks" />
         </section>
 
-        <section v-if="splitsHasHR" class="card">
-          <h2>Splits — FC moyenne par km</h2>
-          <div class="chart">
-            <Line :data="splitHrChart" :options="splitHrOptions" />
+        <section class="card stats-card">
+          <h2>Stats</h2>
+          <div class="stats-scroll">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th v-for="(c, i) in data" :key="c.detail.id">
+                    <span class="color-dot" :style="{ background: colorFor(i) }"></span>
+                    {{ formatDate(c.detail.startDate) }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in stats" :key="row.label">
+                  <th class="row-label">{{ row.label }}</th>
+                  <td v-for="(v, i) in row.values" :key="i">{{ v }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </section>
-      </template>
+      </div>
 
       <section v-if="!hasSpeed && !hasHR && !hasAltitude && !hasSplits" class="card">
         <p class="muted">
           Aucune donnée de courbe disponible pour ces activités — les statistiques ci-dessus restent comparables.
         </p>
       </section>
+
+      <div v-else class="charts-grid">
+        <section v-if="hasSpeed" class="card">
+          <h2>{{ isPaceSport ? 'Allure' : 'Vitesse' }}</h2>
+          <div class="chart">
+            <Line :data="speedChart" :options="speedOptions" />
+          </div>
+        </section>
+
+        <section v-if="hasHR" class="card">
+          <h2>Fréquence cardiaque</h2>
+          <div class="chart">
+            <Line :data="hrChart" :options="hrOptions" />
+          </div>
+        </section>
+
+        <section v-if="hasAltitude" class="card">
+          <h2>Profil altimétrique</h2>
+          <div class="chart">
+            <Line :data="altitudeChart" :options="altitudeOptions" />
+          </div>
+        </section>
+
+        <template v-if="hasSplits">
+          <section class="card">
+            <h2>Splits — {{ isPaceSport ? 'allure' : 'vitesse' }} par km</h2>
+            <div class="chart">
+              <Bar :data="splitPaceChart" :options="splitPaceOptions" />
+            </div>
+          </section>
+
+          <section v-if="splitsHasHR" class="card">
+            <h2>Splits — FC moyenne par km</h2>
+            <div class="chart">
+              <Line :data="splitHrChart" :options="splitHrOptions" />
+            </div>
+          </section>
+        </template>
+      </div>
     </template>
   </div>
 </template>
@@ -669,21 +674,30 @@ const stats = computed<StatRow[]>(() => {
 .compare {
   display: flex;
   flex-direction: column;
-  gap: $space-5;
-  max-width: 1100px;
+  gap: $space-4;
 }
 
-.back {
-  display: inline-block;
-  margin-bottom: $space-2;
-  color: $color-text-muted;
-  font-size: $fs-sm;
-
-  &:hover { color: $color-text; }
-}
-
-header h1 { margin-bottom: $space-1; }
 .muted { color: $color-text-muted; margin: 0; }
+
+.page-header {
+  display: flex;
+  align-items: baseline;
+  gap: $space-4;
+
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: $space-3;
+  }
+  .back {
+    color: $color-text-muted;
+    font-size: $fs-sm;
+
+    &:hover { color: $color-text; }
+  }
+  h1 { margin: 0; font-size: $fs-2xl; }
+  .total { font-size: $fs-sm; }
+}
 
 .cards-grid {
   display: grid;
@@ -697,7 +711,6 @@ header h1 { margin-bottom: $space-1; }
   gap: $space-1;
   color: $color-text;
   position: relative;
-  padding-left: $space-5;
   border: 1px solid $color-border;
   border-radius: $radius-md;
   background: $color-surface;
@@ -715,8 +728,11 @@ header h1 { margin-bottom: $space-1; }
 
   .a-meta {
     display: flex;
+    align-items: center;
     gap: $space-2;
     font-size: $fs-sm;
+
+    .sport-icon { font-size: $fs-base; line-height: 1; }
   }
 }
 
@@ -737,11 +753,36 @@ header h1 { margin-bottom: $space-1; }
   margin: 0;
 }
 
-.stats-card { padding: 0; }
+// Map + Stats side by side on wide screens — the stats table can grow tall
+// with many metrics, so it benefits from a fixed-width column next to the map.
+.main-grid {
+  display: grid;
+  gap: $space-4;
+  grid-template-columns: minmax(0, 1fr);
 
-.stats-scroll {
-  overflow-x: auto;
+  @media (min-width: $bp-xl) {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+  }
 }
+
+.map-card {
+  padding: 0;
+  overflow: hidden;
+
+  :deep(.compare-map) {
+    height: 540px;
+    border-radius: 0;
+  }
+}
+
+.stats-card {
+  padding: $space-4;
+
+  h2 { margin-bottom: $space-3; }
+}
+
+.stats-scroll { overflow-x: auto; }
 
 .stats-table {
   width: 100%;
@@ -762,8 +803,8 @@ header h1 { margin-bottom: $space-1; }
     font-size: $fs-xs;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    text-align: left;
-    background: $color-surface-alt;
+    text-align: right;
+    background: transparent;
   }
 
   .row-label {
@@ -777,6 +818,18 @@ header h1 { margin-bottom: $space-1; }
 
   tbody tr:last-child td,
   tbody tr:last-child th { border-bottom: none; }
+}
+
+// Charts in a 2-column grid — speed/HR/altitude/splits each get a half-row
+// instead of taking the full viewport width.
+.charts-grid {
+  display: grid;
+  gap: $space-4;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: $bp-xl) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .card h2 {
