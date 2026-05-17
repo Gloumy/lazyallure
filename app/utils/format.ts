@@ -178,3 +178,35 @@ export function formatSportType(sportType: string | null | undefined): string {
   if (!sportType) return '—'
   return SPORT_LABELS[sportType] ?? sportType
 }
+
+const SPORT_ICONS: Record<string, string> = {
+  Run: '🏃',
+  TrailRun: '🥾',
+  VirtualRun: '🏃',
+  Ride: '🚴',
+  MountainBikeRide: '🚵',
+  GravelRide: '🚴',
+  VirtualRide: '🚴',
+  EBikeRide: '🚴',
+  Swim: '🏊',
+  Hike: '🥾',
+  Walk: '🚶',
+  NordicSki: '⛷️',
+  AlpineSki: '🎿',
+  Rowing: '🚣',
+  Workout: '🏋️',
+  WeightTraining: '💪',
+  Yoga: '🧘',
+  Badminton: '🏸',
+  Tennis: '🎾',
+  Golf: '⛳',
+  Crossfit: '🏋️',
+  Soccer: '⚽',
+  Surfing: '🏄',
+  Kayaking: '🛶',
+}
+
+export function sportIcon(sportType: string | null | undefined): string {
+  if (!sportType) return '·'
+  return SPORT_ICONS[sportType] ?? '·'
+}
