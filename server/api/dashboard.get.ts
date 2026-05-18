@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNotNull, sql, sum } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, sql, sum } from 'drizzle-orm'
 import { useDb } from '../db'
 import { activities, bestEfforts } from '../db/schema'
 import { requireCurrentUser } from '../utils/auth'
@@ -31,7 +31,9 @@ function emptyPeriod(): CategoryPeriodStats {
   return { activities: 0, distance: 0, duration: 0, elevation: 0 }
 }
 
-const RECENT_PRS_LIMIT = 6
+// Dashboard PR widget surfaces a curated set of race distances; everything
+// else (1 mile, 2 mile, 15K, etc.) is still available on /records.
+const DASHBOARD_PR_NAMES = ['1K', '5K', '10K', '10 mile', '20K', 'Half-Marathon']
 const WEEKLY_BAR_WEEKS = 12
 const HEATMAP_DAYS = 365
 
@@ -242,6 +244,11 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
     })
     .sort((a, b) => b.allTime.activities - a.allTime.activities)
 
+  // Curated race distances. Strava's pr_rank=1 is set on the activity that
+  // held the PR *at the time*, and our DB keeps every historical PR ranked 1,
+  // so we can't trust pr_rank to identify the current record. Instead pull
+  // every effort for the whitelisted names, sort by elapsed time, and keep
+  // the first hit per name — that's the actual current best.
   const prRows = await db
     .select({
       effortId: bestEfforts.id,
@@ -257,24 +264,31 @@ export default defineEventHandler(async (event): Promise<DashboardResponse> => {
     .where(
       and(
         eq(activities.userId, user.id),
-        eq(bestEfforts.prRank, 1),
-        isNotNull(bestEfforts.name),
+        inArray(bestEfforts.name, DASHBOARD_PR_NAMES),
         isNotNull(bestEfforts.elapsedTime),
       ),
     )
-    .orderBy(desc(bestEfforts.startDate))
-    .limit(RECENT_PRS_LIMIT)
+    .orderBy(asc(bestEfforts.elapsedTime))
 
-  const recentPrs = prRows.map((r) => ({
-    effortId: r.effortId,
-    activityId: r.activityId,
-    activityName: r.activityName,
-    name: r.name!,
-    slug: slugifyDistance(r.name!),
-    elapsedTime: r.elapsedTime!,
-    date: r.date?.toISOString() ?? '',
-    sportType: r.sportType,
-  }))
+  const bestByName = new Map<string, typeof prRows[number]>()
+  for (const r of prRows) {
+    if (r.name && !bestByName.has(r.name)) bestByName.set(r.name, r)
+  }
+
+  // Output in whitelist order (already shortest → longest distance).
+  const recentPrs = DASHBOARD_PR_NAMES
+    .map((name) => bestByName.get(name))
+    .filter((r): r is NonNullable<typeof r> => r !== undefined)
+    .map((r) => ({
+      effortId: r.effortId,
+      activityId: r.activityId,
+      activityName: r.activityName,
+      name: r.name!,
+      slug: slugifyDistance(r.name!),
+      elapsedTime: r.elapsedTime!,
+      date: r.date?.toISOString() ?? '',
+      sportType: r.sportType,
+    }))
 
   return {
     greeting: { firstname: user.firstname },
