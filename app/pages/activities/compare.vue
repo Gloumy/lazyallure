@@ -6,6 +6,8 @@ import type { ActivityStreamsResponse } from '~~/shared/types/streams'
 
 registerChart()
 
+useHead({ title: 'Comparaison' })
+
 const route = useRoute()
 
 const ids = computed<number[]>(() => {

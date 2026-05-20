@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { RecordsListResponse } from '~~/shared/types/records'
 
+useHead({ title: 'Records' })
+
 const { data, pending } = await useFetch<RecordsListResponse>('/api/records')
 </script>
 

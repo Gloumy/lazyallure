@@ -1,5 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Connexion' })
 
 const route = useRoute()
 const hasError = computed(() => route.query.error === 'oauth')

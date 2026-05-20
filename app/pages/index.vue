@@ -14,6 +14,8 @@ interface MeResponse {
   backfillError: string | null
 }
 
+useHead({ title: 'Dashboard' })
+
 const { data: me, refresh: refreshMe } = await useFetch<MeResponse>('/api/auth/me')
 const { data: dash, refresh: refreshDash } = await useFetch<DashboardResponse>('/api/dashboard')
 

@@ -8,6 +8,10 @@ const { data, error } = await useFetch<SegmentDetailResponse>(
   () => `/api/segments/${id.value}`,
 )
 
+useHead({
+  title: () => (data.value?.name ? `${data.value.name} · Segment` : 'Segment'),
+})
+
 const hasCoords = computed(() => {
   return Boolean(data.value?.startLatlng?.length || data.value?.endLatlng?.length)
 })

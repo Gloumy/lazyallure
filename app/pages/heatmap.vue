@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { HeatmapResponse } from '~~/shared/types/heatmap'
 
+useHead({ title: 'Heatmap' })
+
 const { data, pending } = await useFetch<HeatmapResponse>('/api/heatmap')
 
 const SPORT_CATEGORIES: Array<{ key: string; label: string; sportTypes: string[] }> = [

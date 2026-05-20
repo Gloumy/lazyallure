@@ -12,6 +12,10 @@ const { data: activity, error } = await useFetch<ActivityDetailResponse>(
   () => `/api/activities/${id.value}`,
 )
 
+useHead({
+  title: () => activity.value?.name || 'Activité',
+})
+
 const { data: streams, status: streamsStatus } = useFetch<ActivityStreamsResponse>(
   () => `/api/activities/${id.value}/streams`,
   { lazy: true },

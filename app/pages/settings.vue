@@ -20,6 +20,8 @@ interface SettingsResponse {
   }
 }
 
+useHead({ title: 'Paramètres' })
+
 const { data, refresh } = await useFetch<SettingsResponse>('/api/settings')
 const { clear } = useUserSession()
 

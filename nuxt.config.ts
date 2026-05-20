@@ -9,6 +9,12 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  app: {
+    head: {
+      titleTemplate: (chunk) => (chunk ? `${chunk} · lazyallure` : 'lazyallure'),
+    },
+  },
+
   // App is auth-gated and personal — disable SSR for all pages to avoid
   // hydration headaches with Leaflet / Chart.js. Using `routeRules` rather
   // than the global `ssr: false` because the latter breaks vite's server entry

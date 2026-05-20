@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { ActivitiesListResponse } from '~~/shared/types/activities'
 
+useHead({ title: 'Activités' })
+
 const route = useRoute()
 const router = useRouter()
 

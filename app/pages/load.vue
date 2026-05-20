@@ -6,6 +6,8 @@ import type { LoadResponse } from '~~/shared/types/load'
 // Must run before any chart child component mounts — onMounted is too late.
 registerChart()
 
+useHead({ title: 'Charge' })
+
 const { data, pending } = await useFetch<LoadResponse>('/api/load')
 
 const formIndicator = computed(() => {

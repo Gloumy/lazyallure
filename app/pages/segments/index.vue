@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { SegmentsListResponse, SegmentListItem } from '~~/shared/types/segments'
 
+useHead({ title: 'Segments' })
+
 type SortKey = 'recent' | 'pr' | 'attempts'
 
 const route = useRoute()

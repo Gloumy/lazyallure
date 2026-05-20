@@ -8,6 +8,10 @@ const { data, error } = await useFetch<RecordHistoryResponse>(
   () => `/api/records/${slug.value}`,
 )
 
+useHead({
+  title: () => (data.value ? `${data.value.name} · Record` : 'Record'),
+})
+
 const sortedByTime = computed(() => {
   if (!data.value) return []
   return [...data.value.attempts]
