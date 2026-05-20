@@ -210,6 +210,64 @@ export async function deleteActivity(activityId: number): Promise<void> {
   await db.delete(activities).where(eq(activities.id, activityId))
 }
 
+// --- Webhook push subscription management ---
+// Strava allows exactly one push subscription per application. These calls
+// authenticate with the raw client_id/client_secret (not a user access token).
+
+const STRAVA_PUSH_SUBSCRIPTIONS = `${STRAVA_API}/push_subscriptions`
+
+export interface StravaWebhookSubscription {
+  id: number
+  callback_url: string
+  created_at: string
+  updated_at: string
+}
+
+export async function getWebhookSubscription(): Promise<StravaWebhookSubscription | null> {
+  const { clientId, clientSecret } = getStravaOAuthCreds()
+  const params = new URLSearchParams({ client_id: clientId, client_secret: clientSecret })
+  const subs = await jsonFetch<StravaWebhookSubscription[]>(
+    `${STRAVA_PUSH_SUBSCRIPTIONS}?${params}`,
+  )
+  return subs[0] ?? null
+}
+
+export async function createWebhookSubscription(
+  callbackUrl: string,
+  verifyToken: string,
+): Promise<{ id: number }> {
+  const { clientId, clientSecret } = getStravaOAuthCreds()
+  // Strava synchronously GETs callbackUrl to validate it; the POST response
+  // only carries the new subscription id (no callback_url / timestamps).
+  return jsonFetch<{ id: number }>(STRAVA_PUSH_SUBSCRIPTIONS, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      callback_url: callbackUrl,
+      verify_token: verifyToken,
+    }),
+  })
+}
+
+export async function deleteWebhookSubscription(id: number): Promise<void> {
+  const { clientId, clientSecret } = getStravaOAuthCreds()
+  const params = new URLSearchParams({ client_id: clientId, client_secret: clientSecret })
+  const res = await fetch(`${STRAVA_PUSH_SUBSCRIPTIONS}/${id}?${params}`, {
+    method: 'DELETE',
+  })
+  // A successful delete returns 204 No Content.
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new StravaHttpError(
+      res.status,
+      res.statusText,
+      `Failed to delete subscription ${id}: ${text.slice(0, 200)}`,
+    )
+  }
+}
+
 export async function upsertActivity(
   user: User,
   activity: StravaDetailedActivity,

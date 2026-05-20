@@ -25,6 +25,12 @@ export default defineNuxtConfig({
 
   devServer: { port: 3003 },
 
+  // Build a standalone Node server (.output/server/index.mjs) — run under PM2
+  // in production. Listens on $PORT / $HOST.
+  nitro: {
+    preset: 'node-server',
+  },
+
   modules: ['nuxt-auth-utils'],
 
   css: ['leaflet/dist/leaflet.css', '~/assets/styles/main.scss'],

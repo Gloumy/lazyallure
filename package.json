@@ -12,7 +12,10 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "backfill": "tsx --env-file=.env scripts/backfill.ts"
+    "backfill": "tsx --env-file=.env scripts/backfill.ts",
+    "backfill:prod": "tsx --env-file=.env.production scripts/backfill.ts",
+    "webhook": "tsx --env-file=.env scripts/webhook.ts",
+    "webhook:prod": "tsx --env-file=.env.production scripts/webhook.ts"
   },
   "dependencies": {
     "chart.js": "^4.5.1",
